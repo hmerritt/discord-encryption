@@ -1,5 +1,11 @@
 import { ChannelStore } from "../../state/store";
-import { channelFor, getChannelId, notify } from "../helpers";
+import {
+	channelFor,
+	focusComposer,
+	getAccountId,
+	getChannelId,
+	notify
+} from "../helpers";
 import { PassphraseDialog } from "./encryptionInput";
 import { iconLockPlus } from "./icons";
 
@@ -10,6 +16,8 @@ const warning =
 
 export class LockControls {
 	channel = "";
+	private prompt: PassphraseDialog;
+	private pending?: symbol;
 	private buttons = new Map<HTMLElement, HTMLButtonElement>();
 	private observer = new MutationObserver((records) => {
 		for (const record of records) {
@@ -30,8 +38,19 @@ export class LockControls {
 	});
 	constructor(
 		private store: ChannelStore,
-		private prompt: PassphraseDialog
-	) {}
+		private changed: () => void
+	) {
+		this.prompt = new PassphraseDialog(store, changed);
+	}
+
+	get busy() {
+		return !!this.pending || this.prompt.open;
+	}
+
+	reset() {
+		this.pending = undefined;
+		this.prompt.close();
+	}
 
 	start() {
 		this.observer.observe(document.body, {
@@ -49,7 +68,7 @@ export class LockControls {
 		this.observer.disconnect();
 		for (const event of ["paste", "drop", "change", "click"])
 			document.removeEventListener(event, this.guardFile, true);
-		this.prompt.close();
+		this.reset();
 		for (const button of this.buttons.values()) button.remove();
 		this.buttons.clear();
 	}
@@ -61,6 +80,7 @@ export class LockControls {
 		if (!container?.querySelector(anchors)) return;
 		const id = channelFor(target);
 		if (
+			!this.busy &&
 			!this.store.sendingPaused &&
 			id &&
 			!this.store.protected(id) &&
@@ -78,6 +98,45 @@ export class LockControls {
 		notify(warning);
 	};
 
+	private async toggle(id: string, owner: HTMLButtonElement) {
+		const store = this.store;
+		if (this.busy) return;
+		if (store.key(id)) {
+			store.disable(id);
+			this.changed();
+			if (document.activeElement === owner) focusComposer(owner);
+			return;
+		}
+		if (
+			store.status !== "ready" ||
+			store.vaultError ||
+			store.vaultLocked ||
+			!store.saved(id)
+		) {
+			this.prompt.show(id, owner, "toggle");
+			return;
+		}
+
+		const account = getAccountId();
+		const token = Symbol();
+		this.pending = token;
+		const current = () =>
+			this.pending === token && account === getAccountId() && id === getChannelId();
+		try {
+			await store.useSaved(id, current);
+		} catch {
+			if (current() && owner.isConnected && channelFor(owner) === id)
+				this.prompt.show(id, owner, "retry");
+		} finally {
+			if (this.pending === token) {
+				this.pending = undefined;
+				this.changed();
+				if (store.key(id) && document.activeElement === owner)
+					focusComposer(owner);
+			}
+		}
+	}
+
 	refresh() {
 		for (const [anchor, button] of this.buttons) {
 			if (
@@ -90,6 +149,7 @@ export class LockControls {
 			}
 		}
 		const selected = getChannelId();
+		this.prompt.checkAnchor();
 		this.channel = selected;
 		for (const anchor of document.querySelectorAll<HTMLElement>(anchors)) {
 			let button = this.buttons.get(anchor);
@@ -98,7 +158,8 @@ export class LockControls {
 				button.type = "button";
 				button.className = "encryptionButton";
 				button.innerHTML = iconLockPlus;
-				button.append(document.createElement("span"));
+				button.setAttribute("aria-haspopup", "dialog");
+				button.setAttribute("aria-expanded", "false");
 				this.buttons.set(anchor, button);
 				anchor.after(button);
 			}
@@ -106,12 +167,6 @@ export class LockControls {
 			const ready =
 				!this.store.sendingPaused &&
 				(!this.store.vaultError || !this.store.protected(id));
-			const quick =
-				this.store.manual(id) &&
-				this.store.saved(id) &&
-				!this.store.vaultLocked &&
-				this.store.protected(id) &&
-				ready;
 			const state =
 				!ready || !selected || selected !== id
 					? "blocked"
@@ -128,22 +183,17 @@ export class LockControls {
 							? "Unlock vault"
 							: "Unlock"
 						: state === "on"
-							? "Text only"
+							? "On"
 							: "Off";
 			button.dataset.state = state;
-			const span = button.querySelector("span")!;
-			if (span.textContent !== label) span.textContent = label;
 			button.title =
-				"Encryption · " +
-				label +
-				". " +
-				(quick ? "Right-click for settings. " : "") +
-				warning;
+				"Encryption · " + label + ". Right-click for settings. " + warning;
 			button.setAttribute("aria-label", button.title);
 			button.disabled = this.store.status === "loading" || !id || selected !== id;
 			const owner = button;
-			const edit = (unlock: boolean) => {
+			const activate = (settings: boolean) => {
 				if (
+					owner.disabled ||
 					!owner.isConnected ||
 					channelFor(anchor) !== id ||
 					getChannelId() !== id
@@ -151,12 +201,24 @@ export class LockControls {
 					this.refresh();
 					return;
 				}
-				this.prompt.show(id, owner, unlock);
+				if (this.pending) return;
+				if (settings) this.prompt.show(id, owner);
+				else void this.toggle(id, owner);
 			};
-			button.onclick = () => edit(quick);
+			button.onclick = () => activate(false);
 			button.oncontextmenu = (event) => {
 				event.preventDefault();
-				edit(false);
+				event.stopPropagation();
+				activate(true);
+			};
+			button.onkeydown = (event) => {
+				if (
+					event.key === "ContextMenu" ||
+					(event.shiftKey && event.key === "F10")
+				) {
+					event.preventDefault();
+					activate(true);
+				}
 			};
 		}
 	}

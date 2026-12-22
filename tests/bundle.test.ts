@@ -57,6 +57,7 @@ it("loads the shipped CommonJS plugin, guards a real text round trip and restore
 		await plugin.start();
 		const button = document.querySelector<HTMLButtonElement>(".encryptionButton")!;
 		expect(button.querySelector("svg")).not.toBeNull();
+		expect(button.textContent?.trim()).toBe("");
 		button.click();
 		const field = document.querySelector<HTMLInputElement>("dialog input")!;
 		field.value = "synthetic bundle passphrase";
@@ -90,6 +91,15 @@ it("loads the shipped CommonJS plugin, guards a real text round trip and restore
 			timeout: 5000
 		});
 		restored.click();
+		expect(restored.dataset.state).toBe("off");
+		expect(document.querySelector("dialog")).toBeNull();
+		restored.click();
+		await vi.waitFor(() => expect(restored.dataset.state).toBe("on"));
+		expect(document.querySelector("dialog")).toBeNull();
+		restored.dispatchEvent(new MouseEvent("contextmenu", { cancelable: true }));
+		document
+			.querySelector<HTMLButtonElement>('dialog button[aria-label="More"]')!
+			.click();
 		Array.from(document.querySelectorAll<HTMLButtonElement>("dialog button"))
 			.find((el) => el.textContent === "Lock now")!
 			.click();

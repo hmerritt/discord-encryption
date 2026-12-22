@@ -299,11 +299,11 @@ export class ChannelStore {
 		}
 	}
 
-	async unlock(id: string, value?: string) {
+	async unlock(id: string, value?: string, current = () => true) {
 		const vault = this.activeVault();
 		if (!isChannelId(id) || vault.locked) throw new Error("Unable to unlock chat");
 		const key = await importPassphrase(value ?? (await vault.read(id)));
-		if (this.activeVault() !== vault) return;
+		if (this.activeVault() !== vault || !current()) return;
 		// Persist protection first. An interrupted first save must leave the
 		// chat locked rather than allowing an unencrypted send.
 		if (
@@ -325,12 +325,26 @@ export class ChannelStore {
 		this.keys.set(id, key);
 	}
 
-	async enable(id: string) {
-		if (!this.manual(id)) return this.unlock(id);
-		if (isChannelId(id) && !this.protected(id))
-			this.updatePolicy({
+	// Explicitly unlocking a protected chat may clear its manual lock.
+	// Re-enabling protection on an off chat must preserve that lock.
+	useSaved(id: string, current: () => boolean) {
+		return this.protected(id)
+			? this.unlock(id, undefined, current)
+			: this.enable(id, current);
+	}
+
+	async enable(id: string, current = () => true) {
+		// A silent toggle has no open dialog to guard a fast send. Persist
+		// protection before reading the password, even if the read fails.
+		if (!isChannelId(id) || !this.saved(id)) throw new Error("Password unavailable");
+		if (
+			!this.protected(id) &&
+			!this.updatePolicy({
 				protectedChannels: [...this.policy.protectedChannels, id]
-			});
+			})
+		)
+			return;
+		if (!this.manual(id)) await this.unlock(id, undefined, current);
 	}
 
 	lock(id: string) {

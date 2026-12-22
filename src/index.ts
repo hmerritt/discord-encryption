@@ -1,5 +1,4 @@
 import { LockControls } from "./lib/components/encryptionButton";
-import { PassphraseDialog } from "./lib/components/encryptionInput";
 import { UpdatePanel } from "./lib/components/updatePanel";
 import { getAccountId, getChannelId, notify } from "./lib/helpers";
 import { MessageReader } from "./lib/messageReader";
@@ -10,11 +9,10 @@ import { ChannelStore } from "./state/store";
 // A stopped instance is never reused. Late callbacks cannot reach the next session.
 class Session {
 	private store = new ChannelStore();
-	private prompt = new PassphraseDialog(this.store, () => this.changed());
-	private controls = new LockControls(this.store, this.prompt);
+	private controls = new LockControls(this.store, () => this.changed());
 	private guard = new SendGuard(
 		this.store,
-		() => this.prompt.open,
+		() => this.controls.busy,
 		() => this.controls.channel
 	);
 	private reader = new MessageReader(this.store);
@@ -25,7 +23,7 @@ class Session {
 	private users?: { removeChangeListener(listener: () => void): void };
 	private onAccount = () => {
 		if (this.stopped || this.store.account === getAccountId()) return;
-		this.prompt.close();
+		this.controls.reset();
 		this.guard.invalidate();
 		const pending = this.store.load();
 		this.reader.refresh();
@@ -84,7 +82,7 @@ class Session {
 	switch() {
 		if (this.stopped) return;
 		if (this.store.account !== getAccountId()) return this.onAccount();
-		this.prompt.close();
+		this.controls.reset();
 		this.guard.invalidate();
 		this.controls.refresh();
 		this.reader.refresh();

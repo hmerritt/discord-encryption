@@ -1,58 +1,99 @@
 import { ChannelStore } from "../../state/store";
 import { MIN_PASSPHRASE } from "../crypto";
-import { getAccountId, getChannelId } from "../helpers";
+import { channelFor, focusComposer, getAccountId, getChannelId } from "../helpers";
+import { arrow, check, copy, eye, hide, icon, more } from "./icons";
+import { lockPopover } from "./lockPopover";
 import { type PasswordForm, passwordForm, wipe } from "./passwordForm";
 
-type Page = "chat" | "vault" | "setup" | "remove" | "reset" | "forget";
+type Page =
+	"chat" | "more" | "change" | "vault" | "setup" | "remove" | "reset" | "forget";
+type Intent = "settings" | "toggle" | "retry";
 
 export class PassphraseDialog {
 	private dialog?: HTMLDialogElement;
+	private leaving?: HTMLDialogElement;
+	private owner?: HTMLButtonElement;
+	private detach?: (fade: boolean) => void;
+	private busy = false;
 	constructor(
 		private store: ChannelStore,
 		private changed: () => void
 	) {}
 	get open() {
-		return !!this.dialog;
+		return !!this.dialog || this.busy;
 	}
 
-	close() {
+	checkAnchor() {
+		if (
+			this.owner &&
+			(!this.owner.isConnected || channelFor(this.owner) !== getChannelId())
+		)
+			this.close();
+	}
+
+	close(fade = false) {
+		this.leaving?.remove();
+		this.leaving = undefined;
 		if (!this.dialog) return;
 		wipe(this.dialog);
-		this.dialog.remove();
+		this.detach?.(fade);
+		if (this.dialog.isConnected) this.leaving = this.dialog;
+		this.detach = undefined;
+		this.owner = undefined;
 		this.dialog = undefined;
 	}
 
-	show(id: string, owner: HTMLButtonElement, quickUnlock = false) {
+	show(id: string, owner: HTMLButtonElement, intent: Intent = "settings") {
 		const store = this.store;
 		if (this.open || store.status === "loading") return;
+		this.close();
 		const account = getAccountId();
 		const dialog = document.createElement("dialog");
+		this.owner = owner;
 		this.dialog = dialog;
 		dialog.className = "encryptionDialog";
-		const close = () => {
+		const close = (restoreFocus = true) => {
 			if (this.dialog !== dialog) return;
-			this.close();
-			if (owner.isConnected && id === getChannelId()) owner.focus();
+			this.close(true);
+			if (restoreFocus && owner.isConnected && id === getChannelId())
+				owner.focus({ preventScroll: true });
 		};
-		dialog.oncancel = (event) => {
-			event.preventDefault();
-			if (!dialog.querySelector("form")?.inert) close();
+		const finish = () => {
+			if (this.dialog === dialog) {
+				close(false);
+				if (
+					owner.isConnected &&
+					id === getChannelId() &&
+					account === getAccountId()
+				)
+					focusComposer(owner);
+			}
+			this.changed();
 		};
-		dialog.onclose = close;
-
+		const focus = () =>
+			(
+				dialog.querySelector<HTMLInputElement>("input:not([readonly])") ?? dialog
+			).focus({ preventScroll: true });
 		const render = (page: Page) => {
-			const finish = () => {
-				close();
-				this.changed();
-			};
+			dialog.scrollTop = 0;
+			paint(page);
+			if (dialog.isConnected) focus();
+		};
+		const paint = (page: Page) => {
+			dialog.setAttribute("aria-label", "Encryption settings");
 			const ui = passwordForm(
 				dialog,
 				() =>
 					this.dialog === dialog &&
+					owner.isConnected &&
+					channelFor(owner) === id &&
 					id === getChannelId() &&
 					account === getAccountId(),
 				close,
 				finish,
+				(busy) => {
+					this.busy = busy;
+				},
 				() => {
 					if (!store.vaultError || page === "reset") return false;
 					this.changed();
@@ -124,24 +165,55 @@ export class PassphraseDialog {
 				button("Reset vault", () => render("reset"));
 				return;
 			}
-			if (store.vaultLocked) {
-				heading(
-					"Unlock saved passwords",
-					"Enter the master password for this account. Manually locked chats will stay locked."
-				);
-				const master = field("Master password");
-				button("Reset vault", () => render("reset"));
-				if (store.protected(id))
+			if (page === "more") {
+				ui.form.className = "menu";
+				if (store.key(id)) {
+					button("Lock now", () => {
+						store.lock(id);
+						finish();
+					});
+					button("Change passphrase", () => render("change"));
+				} else if (store.protected(id)) {
 					button("Turn protection off", () => {
 						store.disable(id);
 						finish();
 					});
-				submit(
+				}
+				if (store.vaultLocked) button("Reset vault", () => render("reset"));
+				else {
+					button("Vault settings", () => render("vault"));
+					if (store.saved(id))
+						button("Forget password", () => render("forget")).className =
+							"danger";
+				}
+				button("Back", () => render("chat"));
+				return;
+			}
+			if (store.vaultLocked) {
+				const master = field("Master password");
+				const confirm = submit(
 					"Unlock vault",
 					master,
-					(value) => store.unlockVault(value),
-					"Could not unlock the vault. Check your master password and try again."
+					async (value) => {
+						await store.unlockVault(value);
+						if (
+							!ui.current() ||
+							intent !== "toggle" ||
+							store.key(id) ||
+							!store.saved(id)
+						)
+							return;
+						await store.useSaved(id, ui.current);
+					},
+					"Could not unlock saved passwords. Check your master password and try again.",
+					undefined,
+					() => {
+						if (intent === "toggle" && store.saved(id)) return finish();
+						this.changed();
+						render("chat");
+					}
 				);
+				this.entry(ui, master, confirm, render);
 				return;
 			}
 			if (page === "vault") {
@@ -150,13 +222,14 @@ export class PassphraseDialog {
 					"Saved passwords on this device",
 					automatic
 						? "Automatic unlock is on. Anyone with access to this Discord profile could use the local key. Set a master password to require it once per session."
-						: "This account requires a master password once per session. Switching to automatic unlock stores a local key in this Discord profile."
+						: "This account requires a master password once per session. Switching to automatic unlock stores a local key in this Discord profile.",
+					() => render("more")
 				);
-				button("Back", () => render("chat"));
+				ui.form.className = "menu";
 				button(automatic ? "Set master password" : "Use automatic unlock", () =>
 					render(automatic ? "setup" : "remove")
 				);
-				button("Reset vault", () => render("reset"));
+				button("Reset vault", () => render("reset")).className = "danger";
 				return;
 			}
 			if (page === "setup" || page === "remove") {
@@ -190,134 +263,115 @@ export class PassphraseDialog {
 				return;
 			}
 
-			this.chat(ui, id, finish, render, quickUnlock && page === "chat");
+			if (page === "change" || !store.saved(id)) {
+				const changing = page === "change";
+				const input = field(changing ? "New chat passphrase" : "Chat passphrase");
+				input.placeholder =
+					(changing ? "New passphrase" : "Passphrase") +
+					" (" +
+					MIN_PASSPHRASE +
+					"+)";
+				input.title = "At least " + MIN_PASSPHRASE + " characters";
+				const confirm = submit(
+					changing ? "Change passphrase" : "Unlock",
+					input,
+					(value) => store.unlock(id, value, ui.current),
+					"Unable to use this passphrase. Check that Web Crypto is available."
+				);
+				this.entry(ui, input, confirm, render);
+				return;
+			}
+			if (store.key(id)) this.savedPassword(ui, id);
+			else {
+				const protectedChat = store.protected(id);
+				const failure =
+					"Could not use the saved password. Retry or forget this password.";
+				if (intent === "retry") ui.error.textContent = failure;
+				button(protectedChat ? "Unlock" : "Turn protection on", () =>
+					run(() => store.useSaved(id, ui.current), failure)
+				).className = "primary";
+				ui.form.className = "compact";
+			}
+			this.more(ui, render);
 		};
-		document.body.append(dialog);
 		render("chat");
-		if (typeof dialog.showModal === "function") dialog.showModal();
-		else dialog.open = true;
+		this.detach = lockPopover(dialog, owner, close);
+		focus();
 	}
 
-	private chat(
+	private more(ui: PasswordForm, render: (page: Page) => void) {
+		icon(
+			ui.button("More", () => render("more")),
+			"More",
+			more
+		);
+	}
+
+	private entry(
 		ui: PasswordForm,
-		id: string,
-		finish: () => void,
-		render: (page: Page) => void,
-		quickUnlock: boolean
+		input: HTMLInputElement,
+		confirm: HTMLButtonElement,
+		render: (page: Page) => void
 	) {
-		const store = this.store;
-		const { heading, button, field, submit, run, form, title, help } = ui;
-		const active = !!store.key(id);
-		const saved = store.saved(id);
-		const protectedChat = store.protected(id);
-		const mode =
-			store.mode === "master"
-				? "Master password required each session."
-				: "Automatic unlock is on.";
-		heading(
-			active
-				? "Chat protected"
-				: protectedChat
-					? "Chat locked"
-					: "Protect this chat",
-			active
-				? "Only typed text is encrypted. " + mode
-				: saved
-					? protectedChat
-						? "Unlock with the saved password to read and send protected text."
-						: "Protection is off. Turning it on reuses the saved password and keeps any manual lock."
-					: "Only typed text is encrypted. Confirm a shared passphrase of at least " +
-						MIN_PASSPHRASE +
-						" characters to save it on this device. " +
-						mode
-		);
-		button("Vault settings", () => render("vault"));
-		if (protectedChat)
-			button("Turn protection off", () => {
-				store.disable(id);
-				finish();
-			});
-		if (saved) button("Forget password", () => render("forget"));
-		if (saved && !active) {
-			const unlock = () =>
-				run(
-					() => (protectedChat ? store.unlock(id) : store.enable(id)),
-					"Could not use the saved password. Retry or forget this password."
-				);
-			button(protectedChat ? "Unlock" : "Turn protection on", unlock).className =
-				"primary";
-			if (quickUnlock && protectedChat) void unlock();
-			return;
-		}
-		const input = field(active ? "New chat passphrase" : "Chat passphrase");
-		const confirm = submit(
-			active ? "Change passphrase" : "Unlock",
-			input,
-			(value) => store.unlock(id, value),
-			"Unable to use this passphrase. Check that Web Crypto is available."
-		);
-		if (active) {
-			const lock = button("Lock now", () => {
-				store.lock(id);
-				finish();
-			});
-			lock.className = "lockNow";
-			title.before(lock);
-			const edit = document.createElement("div");
-			edit.className = "passwordRow";
-			help.after(edit);
-			edit.append(input, confirm);
-			this.savedPassword(ui, id);
-			form.classList.add("activeChat");
-		}
+		ui.form.className = "compact entry";
+		const reveal = ui.button("Show entry", () => {
+			const masked = input.type === "password";
+			input.type = masked ? "text" : "password";
+			icon(reveal, masked ? "Hide entry" : "Show entry", masked ? hide : eye);
+			input.focus();
+		});
+		icon(reveal, "Show entry", eye);
+		icon(confirm, confirm.textContent!, arrow);
+		ui.controls.prepend(reveal, input);
+		this.more(ui, render);
 	}
 
 	private savedPassword(ui: PasswordForm, id: string) {
-		const { button, run, field, current, help } = ui;
-		const store = this.store;
+		const { button, run, field, current, controls } = ui;
+		ui.form.className = "compact saved";
 		const revealed = field("Saved password");
 		revealed.autofocus = false;
 		revealed.readOnly = true;
 		revealed.type = "text";
-		const mask = "••••••••••••";
-		revealed.placeholder = mask;
+		revealed.placeholder = "••••••••••••";
 		const reveal = button("Reveal", () => {
 			if (revealed.value) {
 				revealed.value = "";
-				reveal.textContent = "Reveal";
+				icon(reveal, "Reveal", eye);
 				return;
 			}
 			void run(
 				async () => {
-					const value = await store.password(id);
+					const value = await this.store.password(id);
 					if (!current()) return;
 					revealed.value = value;
-					reveal.textContent = "Hide";
+					icon(reveal, "Hide", hide);
 				},
 				"Could not reveal this password.",
 				() => {}
 			);
 		});
-		const copy = button("Copy password", () =>
+		icon(reveal, "Reveal", eye);
+		controls.append(revealed);
+		const clipboard = button("Copy password", () =>
 			run(
 				async () => {
-					const value = await store.password(id);
+					const value = await this.store.password(id);
 					if (current()) await window.navigator.clipboard.writeText(value);
 				},
 				"Clipboard unavailable. Reveal the password to copy it manually.",
 				() => {
-					copy.textContent = "Copied";
+					icon(clipboard, "Copied", check);
+					window.setTimeout(() => {
+						if (current()) resetCopy();
+					}, 1400);
 				}
 			)
 		);
-		const label = document.createElement("strong");
-		label.textContent = "Saved password";
-		const row = document.createElement("div");
-		row.className = "passwordRow";
-		row.append(revealed, reveal, copy);
-		const note = document.createElement("p");
-		note.className = "clipboardNote";
-		note.textContent = "Clipboard history may retain copied passwords.";
-		help.after(label, row, note);
+		const resetCopy = () => {
+			icon(clipboard, "Copy password", copy);
+			clipboard.title = "Copy password · Clipboard history may retain a copy.";
+		};
+		resetCopy();
 	}
 }

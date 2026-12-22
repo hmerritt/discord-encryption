@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import Encryption from "../src";
 import { PREFIX, decrypt, importPassphrase, maxBytes } from "../src/lib/crypto";
+import { Vault } from "../src/state/vault";
 import { profile } from "./profile";
 
 vi.hoisted(() => {
@@ -41,7 +42,19 @@ const input = () =>
 const control = (label: string) =>
 	Array.from(
 		document.querySelectorAll<HTMLButtonElement>(".encryptionDialog button")
-	).find((el) => el.textContent === label)!;
+	).find((el) => (el.getAttribute("aria-label") ?? el.textContent) === label)!;
+const settings = () => {
+	const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+	lock().dispatchEvent(event);
+	expect(event.defaultPrevented).toBe(true);
+};
+const more = () => {
+	settings();
+	control("More").click();
+};
+const escape = () =>
+	document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+const enabled = () => vi.waitFor(() => expect(lock().dataset.state).toBe("on"));
 const move = (channel: string) => {
 	window.history.replaceState(null, "", "/channels/@me/" + channel);
 	plugin.onSwitch();
@@ -147,7 +160,7 @@ it("H3/M1/M2 keeps edits private and requires explicit confirmation, including p
 	fill(secret);
 	expect(control("Unlock").disabled).toBe(false);
 	expect(saved).toBeUndefined();
-	control("Cancel").click();
+	escape();
 	expect(saved).toBeUndefined();
 	expect(original).not.toHaveBeenCalled();
 	await unlock();
@@ -157,9 +170,10 @@ it("H3/M1/M2 keeps edits private and requires explicit confirmation, including p
 		accounts: { "101": { protectedChannels: ["11"], manualLocks: [] } },
 		ignoredRelease: null
 	});
-	lock().click();
+	more();
+	control("Change passphrase").click();
 	fill("a replacement secret");
-	control("Cancel").click();
+	escape();
 	const [, payload] = await send("private");
 	expect(await decrypt(payload.content, await importPassphrase(secret), "11")).toBe(
 		"private"
@@ -177,7 +191,7 @@ it("H3/M1/M2 keeps edits private and requires explicit confirmation, including p
 		"after restart"
 	);
 	lock().click();
-	control("Turn protection off").click();
+	expect(document.querySelector("dialog")).toBeNull();
 	expect(lock().dataset.state).toBe("off");
 });
 
@@ -202,7 +216,7 @@ it("H3/L2 discards stale prompt handlers, keeps unrelated focus and styles local
 	expect(getComputedStyle(unrelated).overflow).toBe("hidden");
 	expect(getComputedStyle(unrelated).position).toBe("absolute");
 	lock().click();
-	control("Cancel").click();
+	escape();
 	lock().click();
 	await new Promise((resolve) => setTimeout(resolve, 320));
 	expect(input()).toBeTruthy();
@@ -386,7 +400,7 @@ const closed = () =>
 	});
 const alertText = () => document.querySelector('[role="alert"]')?.textContent;
 async function setMaster() {
-	lock().click();
+	more();
 	control("Vault settings").click();
 	control("Set master password").click();
 	fill(master);
@@ -407,7 +421,7 @@ it("reveals and copies only on request, clears revealed text and preserves manua
 	vi.stubGlobal("navigator", { clipboard: { writeText } });
 	await plugin.start();
 	await unlock();
-	lock().click();
+	settings();
 	const shown = document.querySelector<HTMLInputElement>(
 		'[aria-label="Saved password"]'
 	)!;
@@ -422,6 +436,7 @@ it("reveals and copies only on request, clears revealed text and preserves manua
 	expect(shown.value).toBe("");
 	control("Reveal").click();
 	await vi.waitFor(() => expect(shown.value).toBe(secret));
+	control("More").click();
 	control("Lock now").click();
 	expect(shown.value).toBe("");
 	await restart();
@@ -430,10 +445,10 @@ it("reveals and copies only on request, clears revealed text and preserves manua
 	lock().dispatchEvent(new MouseEvent("contextmenu", { cancelable: true }));
 	expect(control("Reveal")).toBeUndefined();
 	expect(control("Copy password")).toBeUndefined();
-	control("Cancel").click();
+	escape();
 	lock().click();
-	await closed();
-	expect(lock().dataset.state).toBe("on");
+	expect(document.querySelector("dialog")).toBeNull();
+	await enabled();
 	await restart();
 	expect(lock().dataset.state).toBe("on");
 });
@@ -442,21 +457,21 @@ it("retains a disabled chat's password and requires a separate confirmed forget"
 	await plugin.start();
 	await unlock();
 	lock().click();
-	control("Turn protection off").click();
+	expect(document.querySelector("dialog")).toBeNull();
 	await restart();
 	expect(lock().dataset.state).toBe("off");
 	expect((await send("ordinary"))[1].content).toBe("ordinary");
-	lock().click();
+	more();
 	control("Forget password").click();
 	control("Cancel").click();
 	lock().click();
-	control("Turn protection on").click();
-	await closed();
+	expect(document.querySelector("dialog")).toBeNull();
+	await enabled();
 	const [, encrypted] = await send("protected again");
 	expect(await decrypt(encrypted.content, await importPassphrase(secret), "11")).toBe(
 		"protected again"
 	);
-	lock().click();
+	more();
 	control("Forget password").click();
 	control("Delete chat password").click();
 	await closed();
@@ -466,6 +481,181 @@ it("retains a disabled chat's password and requires a separate confirmed forget"
 	lock().click();
 	expect(control("Unlock").disabled).toBe(true);
 	expect(control("Reveal")).toBeUndefined();
+});
+
+it("anchors just the password row to the lock and dismisses without exposing a secret", async () => {
+	await plugin.start();
+	await unlock();
+	const button = lock();
+	expect(button.textContent?.trim()).toBe("");
+	expect(button.getAttribute("aria-label")).toContain("Right-click for settings");
+	expect(button.getAttribute("aria-expanded")).toBe("false");
+	vi.spyOn(button, "getBoundingClientRect").mockReturnValue(
+		new DOMRect(80, 400, 36, 36)
+	);
+	settings();
+	const panel = document.querySelector<HTMLDialogElement>("dialog")!;
+	expect(button.getAttribute("aria-expanded")).toBe("true");
+	expect(panel.style.left).toBe("72px");
+	expect(panel.style.bottom).toBe(window.innerHeight - 384 + "px");
+	expect(panel.querySelectorAll("input")).toHaveLength(1);
+	expect(
+		Array.from(panel.querySelectorAll("button"), (el) =>
+			el.getAttribute("aria-label")
+		)
+	).toEqual(["Reveal", "Copy password", "More"]);
+	const field = panel.querySelector("input")!;
+	control("Reveal").click();
+	await vi.waitFor(() => expect(field.value).toBe(secret));
+	const search = document.querySelector<HTMLInputElement>("#search")!;
+	search.focus();
+	search.click();
+	expect(field.value).toBe("");
+	expect(panel.isConnected).toBe(false);
+	expect(document.activeElement).toBe(search);
+	expect(button.getAttribute("aria-expanded")).toBe("false");
+	expect(button.dataset.state).toBe("on");
+	button.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true }));
+	expect(control("More")).toBeDefined();
+	escape();
+	expect(document.activeElement).toBe(button);
+	expect(document.querySelector("dialog")).toBeNull();
+});
+
+it("blocks immediate sends, uploads and duplicate clicks during a silent toggle", async () => {
+	await plugin.start();
+	await unlock();
+	lock().click();
+	let resume!: (password: string) => void;
+	const read = vi.spyOn(Vault.prototype, "read").mockImplementationOnce(
+		() =>
+			new Promise((resolve) => {
+				resume = resolve;
+			})
+	);
+	lock().click();
+	lock().click();
+	expect(document.querySelector("dialog")).toBeNull();
+	await expect(send("too soon")).rejects.toThrow();
+	await expect(
+		hooks.uploadFiles(null, [{ channelId: "11" }], original)
+	).rejects.toThrow();
+	expect(read).toHaveBeenCalledOnce();
+	expect(original).not.toHaveBeenCalled();
+	resume(secret);
+	await enabled();
+	expect(original).not.toHaveBeenCalled();
+	expect((await send("ready"))[1].content.startsWith(PREFIX)).toBe(true);
+});
+
+it("keeps protection on after a failed read or navigation during a toggle", async () => {
+	await plugin.start();
+	await unlock();
+	lock().click();
+	const read = vi
+		.spyOn(Vault.prototype, "read")
+		.mockRejectedValueOnce(new Error("unavailable"));
+	lock().click();
+	await vi.waitFor(() => expect(alertText()).toContain("Could not use"));
+	escape();
+	expect(lock().dataset.state).toBe("locked");
+	await expect(send("read failed")).rejects.toThrow();
+	let resume!: (password: string) => void;
+	read.mockImplementationOnce(
+		() =>
+			new Promise((resolve) => {
+				resume = resolve;
+			})
+	);
+	lock().click();
+	move("22");
+	move("11");
+	resume(secret);
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	expect(lock().dataset.state).toBe("locked");
+	await expect(send("switched")).rejects.toThrow();
+	expect(document.querySelector("dialog")).toBeNull();
+	lock().click();
+	await enabled();
+});
+
+it("dismisses a draft on outside pointerdown or when Discord replaces its composer", async () => {
+	await plugin.start();
+	settings();
+	fill(secret);
+	const draft = input();
+	document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+	expect(draft.value).toBe("");
+	expect(saved).toBeUndefined();
+	expect(lock().dataset.state).toBe("off");
+	lock().click();
+	fill(secret);
+	const replacement = input();
+	document.querySelector("main form")!.replaceChildren();
+	await closed();
+	expect(replacement.value).toBe("");
+	expect(saved).toBeUndefined();
+});
+
+it("ignores a saved password read that finishes after an account switch", async () => {
+	await plugin.start();
+	await unlock();
+	lock().click();
+	let reject!: (error: Error) => void;
+	vi.spyOn(Vault.prototype, "read").mockImplementationOnce(
+		() =>
+			new Promise((_, fail) => {
+				reject = fail;
+			})
+	);
+	lock().click();
+	client.switchAccount("202");
+	await vi.waitFor(() => expect(lock().disabled).toBe(false));
+	reject(new Error("old account"));
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	expect(document.querySelector("dialog")).toBeNull();
+	expect(lock().dataset.state).toBe("off");
+	expect((await send("different account"))[1].content).toBe("different account");
+});
+
+it("opens the new chat prompt after vault unlock and restores composer focus on success", async () => {
+	await plugin.start();
+	await unlock();
+	await setMaster();
+	move("22");
+	await restart();
+	const editor = document.querySelector<HTMLElement>('main [role="textbox"]')!;
+	editor.tabIndex = 0;
+	lock().click();
+	fill(master);
+	control("Unlock vault").click();
+	await vi.waitFor(() => expect(control("Unlock")).toBeDefined(), { timeout: 3000 });
+	expect(input().value).toBe("");
+	fill(secret);
+	control("Show entry").click();
+	expect(
+		document.querySelector<HTMLInputElement>('[aria-label="Chat passphrase"]')!.type
+	).toBe("text");
+	control("Hide entry").click();
+	control("Unlock").click();
+	await enabled();
+	expect(document.activeElement).toBe(editor);
+});
+
+it("continues a one-click enable after the master password without enabling other chats", async () => {
+	await plugin.start();
+	await unlock();
+	await setMaster();
+	lock().click();
+	await restart();
+	expect(lock().dataset.state).toBe("off");
+	lock().click();
+	fill(master);
+	control("Unlock vault").click();
+	await closed();
+	expect(lock().dataset.state).toBe("on");
+	move("22");
+	expect(lock().dataset.state).toBe("off");
 });
 
 it("opens saved chats once per session, checks the current master password before disabling it and supports automatic unlock again", async () => {
@@ -485,7 +675,7 @@ it("opens saved chats once per session, checks the current master password befor
 	expect(lock().dataset.state).toBe("on");
 	move("11");
 	expect(lock().dataset.state).toBe("on");
-	lock().click();
+	settings();
 	control("Reveal").click();
 	await vi.waitFor(() =>
 		expect(
@@ -493,6 +683,7 @@ it("opens saved chats once per session, checks the current master password befor
 				.value
 		).toBe(secret)
 	);
+	control("More").click();
 	control("Vault settings").click();
 	control("Use automatic unlock").click();
 	fill("wrong master password");
@@ -519,6 +710,7 @@ it("wrong passwords and cancelled resets never delete saved data, confirmed rese
 	await vi.waitFor(() => expect(alertText()).toMatch(/Could not unlock/), {
 		timeout: 3000
 	});
+	control("More").click();
 	control("Reset vault").click();
 	expect(document.querySelector("dialog")!.textContent).toContain(
 		"original chat password"
@@ -532,6 +724,7 @@ it("wrong passwords and cancelled resets never delete saved data, confirmed rese
 	expect(lock().dataset.state).toBe("on");
 	await restart();
 	lock().click();
+	control("More").click();
 	control("Reset vault").click();
 	control("Delete all saved passwords").click();
 	await closed();
@@ -548,7 +741,7 @@ it("clears visible secrets and cancels pending sends on account change, logout a
 	await plugin.start();
 	await unlock();
 	const pending = expect(send("do not forward")).rejects.toThrow();
-	lock().click();
+	settings();
 	control("Reveal").click();
 	const shown = document.querySelector<HTMLInputElement>(
 		'[aria-label="Saved password"]'
@@ -590,7 +783,8 @@ it("leaves protected chats locked on failed saves and restores the last successf
 	await unlock();
 	const database = window.indexedDB;
 	vi.stubGlobal("indexedDB", undefined);
-	lock().click();
+	more();
+	control("Change passphrase").click();
 	fill("a new synthetic password");
 	control("Change passphrase").click();
 	await vi.waitFor(() => expect(control("Retry")).toBeDefined());
@@ -618,8 +812,8 @@ it("pauses instead of treating a surviving vault with missing settings as a new 
 	expect(lock().dataset.state).toBe("locked");
 	await expect(send("still locked")).rejects.toThrow();
 	lock().click();
-	await closed();
-	expect(lock().dataset.state).toBe("on");
+	expect(document.querySelector("dialog")).toBeNull();
+	await enabled();
 	expect(original).not.toHaveBeenCalled();
 });
 
@@ -645,7 +839,7 @@ it("reports a clipboard denial without exposing the saved password and discards 
 	vi.stubGlobal("navigator", { clipboard: { writeText } });
 	await plugin.start();
 	await unlock();
-	lock().click();
+	settings();
 	control("Copy password").click();
 	await vi.waitFor(() => expect(alertText()).toContain("Clipboard unavailable"));
 	expect(document.querySelector("dialog")!.textContent).not.toContain(secret);
@@ -662,13 +856,13 @@ it("invalidates in-flight protected sends when locking or resetting the vault", 
 	await plugin.start();
 	await unlock();
 	const beforeLock = expect(send("before lock")).rejects.toThrow();
-	lock().click();
+	more();
 	control("Lock now").click();
 	await beforeLock;
 	lock().click();
-	await closed();
+	await enabled();
 	const beforeReset = expect(send("before reset")).rejects.toThrow();
-	lock().click();
+	more();
 	control("Vault settings").click();
 	control("Reset vault").click();
 	control("Delete all saved passwords").click();

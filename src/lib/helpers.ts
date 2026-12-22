@@ -26,5 +26,12 @@ export const channelFor = (element: Element) => {
 	return message?.id.match(/^chat-messages-(\d+)-\d+$/)?.[1] ?? getChannelId();
 };
 
+export function focusComposer(owner: HTMLButtonElement) {
+	const input = owner
+		.closest('form,[class*="channelTextArea"]')
+		?.querySelector<HTMLElement>('[role="textbox"]');
+	(input ?? owner).focus({ preventScroll: true });
+}
+
 export const notify = (message: string) =>
 	BdApi.UI.showToast(message, { type: "error", timeout: 6000 });

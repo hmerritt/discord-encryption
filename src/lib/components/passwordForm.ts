@@ -11,6 +11,7 @@ export function passwordForm(
 	isCurrent: () => boolean,
 	close: () => void,
 	finish: () => void,
+	setBusy: (busy: boolean) => void,
 	onFailure: () => boolean
 ) {
 	wipe(dialog);
@@ -23,14 +24,15 @@ export function passwordForm(
 	controls.className = "actions";
 	const error = document.createElement("p");
 	error.setAttribute("role", "alert");
-	form.append(title, help, error, controls);
+	form.append(title, help, controls, error);
 	dialog.replaceChildren(form);
 
 	const current = () => dialog.contains(form) && isCurrent();
-	const heading = (text: string, detail: string) => {
+	const heading = (text: string, detail: string, back?: () => void) => {
 		title.textContent = text;
 		help.textContent = detail;
 		dialog.setAttribute("aria-label", text);
+		button(back ? "Back" : "Cancel", back ?? close);
 	};
 	const field = (label: string) => {
 		const input = document.createElement("input");
@@ -39,7 +41,7 @@ export function passwordForm(
 		input.placeholder = label;
 		input.setAttribute("aria-label", label);
 		input.autofocus = !form.querySelector("input");
-		form.insertBefore(input, error);
+		form.insertBefore(input, controls);
 		return input;
 	};
 	const button = (label: string, action?: () => void) => {
@@ -61,6 +63,7 @@ export function passwordForm(
 		if (!current() || form.inert) return;
 		error.textContent = "";
 		form.inert = true;
+		setBusy(true);
 		try {
 			await action();
 			if (current()) success();
@@ -70,6 +73,7 @@ export function passwordForm(
 			else if (!onFailure()) error.textContent = failure;
 		} finally {
 			form.inert = false;
+			setBusy(false);
 		}
 	};
 	const submit = (
@@ -77,7 +81,8 @@ export function passwordForm(
 		input: HTMLInputElement,
 		action: (value: string) => Promise<unknown>,
 		failure: string,
-		repeat?: HTMLInputElement
+		repeat?: HTMLInputElement,
+		success?: () => void
 	) => {
 		const confirm = button(label);
 		confirm.disabled = true;
@@ -94,11 +99,10 @@ export function passwordForm(
 			const value = input.value;
 			wipe(dialog);
 			confirm.disabled = true;
-			void run(() => action(value), failure);
+			void run(() => action(value), failure, success);
 		};
 		return confirm;
 	};
-	button("Cancel", close);
-	return { form, title, help, current, heading, field, button, run, submit };
+	return { form, controls, error, current, heading, field, button, run, submit };
 }
 export type PasswordForm = ReturnType<typeof passwordForm>;
