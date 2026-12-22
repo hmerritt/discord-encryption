@@ -1,6 +1,6 @@
 {
 	"name": "discord-encryption",
-	"version": "3.8.0",
+	"version": "4.0.0",
 	"type": "module",
 	"description": "An experimental encryption solution for Discord",
 	"engines": {
@@ -8,25 +8,19 @@
 	},
 	"scripts": {
 		"build": "rolldown -c rolldown.config.ts && tsx ./scripts/build/build-patch.ts",
+		"deploy": "tsx ./scripts/build/deploy.ts",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit",
 		"update": "yarn upgrade-interactive"
-	},
-	"dependencies": {
-		"@tanstack/store": "^0.11.3",
-		"dayjs": "^1.11.23",
-		"jquery": "^4.1.0"
 	},
 	"devDependencies": {
 		"@trivago/prettier-plugin-sort-imports": "^7.0.0",
 		"@types/clean-css": "^4.2.11",
 		"@types/html-minifier-terser": "^7.0.2",
-		"@types/jquery": "^4.0.1",
 		"@types/node": "^26.6.12",
 		"clean-css": "^5.3.3",
 		"html-minifier-terser": "^7.2.0",
 		"jsdom": "^31.3.0",
-		"prepend-file": "^2.0.2",
 		"prettier": "^3.10.3",
 		"rolldown": "^1.5.1",
 		"tslib": "^2.9.1",

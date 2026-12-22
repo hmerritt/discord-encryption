@@ -62,7 +62,7 @@ describe("decrypted message rendering", () => {
 		const plaintext =
 			'<style>body{display:none}</style><form><img src=x onerror="alert(1)"><svg onload="alert(1)"></svg></form>';
 
-		renderDecryptedMessage(element, plaintext, ciphertext, "channel-1", "password");
+		renderDecryptedMessage(element, plaintext, ciphertext, "channel-1");
 
 		expect(element.textContent).toBe(plaintext);
 		expect(element.querySelector("style, form, img, svg, script")).toBeNull();
@@ -76,7 +76,7 @@ describe("decrypted message rendering", () => {
 		const element = createMessage();
 		const plaintext = "1 < 2 & 3 > 2 — 🔐";
 
-		renderDecryptedMessage(element, plaintext, ciphertext, "channel-1", "password");
+		renderDecryptedMessage(element, plaintext, ciphertext, "channel-1");
 
 		expect(element.textContent).toBe(plaintext);
 		expect(element.childNodes).toHaveLength(1);
@@ -94,7 +94,7 @@ describe("decrypted message rendering", () => {
 		installBdApi(null);
 		const element = createMessage();
 
-		renderDecryptedMessage(element, plaintext, ciphertext, "channel-1", "password");
+		renderDecryptedMessage(element, plaintext, ciphertext, "channel-1");
 
 		expect(element.textContent).toBe(plaintext);
 		expect(element.childNodes).toHaveLength(1);
@@ -107,8 +107,8 @@ describe("decrypted message rendering", () => {
 		const first = createMessage();
 		const second = createMessage();
 
-		renderDecryptedMessage(first, "first", ciphertext, "channel-1", "password");
-		renderDecryptedMessage(second, "second", ciphertext, "channel-1", "password");
+		renderDecryptedMessage(first, "first", ciphertext, "channel-1");
+		renderDecryptedMessage(second, "second", ciphertext, "channel-1");
 
 		expect(log.warn).toHaveBeenCalledOnce();
 	});
@@ -124,7 +124,7 @@ describe("decrypted message rendering", () => {
 		const element = createMessage();
 		const plaintext = "**bold** <style>body{display:none}</style>";
 
-		renderDecryptedMessage(element, plaintext, ciphertext, "channel-1", "password");
+		renderDecryptedMessage(element, plaintext, ciphertext, "channel-1");
 
 		expect(parser.parse).toHaveBeenCalledWith(plaintext, true, {
 			allowEmojiLinks: true,
@@ -158,7 +158,7 @@ describe("decrypted message rendering", () => {
 		const element = createMessage();
 		const plaintext = "<img src=x onerror=alert(1)>";
 
-		renderDecryptedMessage(element, plaintext, ciphertext, "channel-1", "password");
+		renderDecryptedMessage(element, plaintext, ciphertext, "channel-1");
 
 		expect(element.textContent).toBe(plaintext);
 		expect(element.querySelector("img")).toBeNull();
@@ -192,7 +192,7 @@ describe("decrypted message rendering", () => {
 		const api = installBdApi(parser);
 		const element = createMessage();
 
-		renderDecryptedMessage(element, "decrypted", ciphertext, "channel-1", "password");
+		renderDecryptedMessage(element, "decrypted", ciphertext, "channel-1");
 		cleanupDecryptedMessageRenderer();
 
 		expect(api.unmount).toHaveBeenCalledOnce();

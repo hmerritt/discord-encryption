@@ -1,151 +1,25 @@
-import $ from "jquery";
+export const isChannelId = (id: unknown): id is string =>
+	typeof id === "string" && /^\d{1,20}$/.test(id);
 
-import { store } from "../state/index";
-
-/**
- * Checks if an element exists in the DOM.
- */
-export const elementExists = (querySelector: string) => {
-	return !!document.querySelector(querySelector);
+export const getChannelId = (): string => {
+	// Linked messages end in a message ID, not the destination.
+	const route = /^\/channels\/(?:@me|\d+)\/(\d+)(?:\/\d+)?\/?$/.exec(
+		window.location.pathname
+	)?.[1];
+	const selected = BdApi.Webpack.getStore?.("SelectedChannelStore")?.getChannelId?.();
+	if (selected != null && (!isChannelId(selected) || (route && selected !== route)))
+		return "";
+	return selected ?? (isChannelId(route) ? route : "");
 };
 
-/**
- * Fade an object in/out.
- */
-export const fade = (querySelector: string, fadeType: "in" | "out", delay = 0) => {
-	setTimeout(function () {
-		if (fadeType === "in") {
-			$(querySelector).removeClass("fadeOutDown").addClass("fadeInUp");
-		} else if (fadeType === "out") {
-			$(querySelector).removeClass("fadeInUp").addClass("fadeOutDown");
-			setTimeout(function () {
-				$(querySelector).remove();
-			}, 288);
-		}
-	}, delay);
+export const channelFor = (element: Element) => {
+	const explicit = element
+		.closest("[data-channel-id]")
+		?.getAttribute("data-channel-id");
+	if (explicit != null) return isChannelId(explicit) ? explicit : "";
+	const message = element.closest('[id^="chat-messages-"]');
+	return message?.id.match(/^chat-messages-(\d+)-\d+$/)?.[1] ?? getChannelId();
 };
 
-/**
- * The channel id for current chat.
- */
-export const getChannelId = () => {
-	return window.location.pathname.split("/").pop() ?? "";
-};
-
-/**
- * Run async task, catching and returning any errors as a variable (similar to Go).
- *
- * @example const [result, error] = await run(myPromise())
- */
-export const run = async <T, E = Error>(
-	promise: Promise<T> | (() => Promise<T>)
-): Promise<[T, null] | [T, E]> => {
-	try {
-		if (typeof promise === "function") promise = promise();
-		const result = await promise;
-		return [result, null];
-	} catch (error) {
-		return [null as T, error as E];
-	}
-};
-
-/**
- * Run synchronous task, catching and returning any errors as a variable (similar to Go).
- *
- * @example const [result, error] = runSync(() => myFn(...props))
- */
-export const runSync = <R, E = Error>(cb: () => R): [R, null] | [R, E] => {
-	try {
-		const result = cb();
-		return [result, null];
-	} catch (error) {
-		return [null as R, error as E];
-	}
-};
-
-/**
- * Inject content into the page. Prevents multiple injections.
- */
-export const inject = (
-	name: string,
-	querySelector: string,
-	how: "append" | "prepend" | "after" | "before",
-	content: any
-) => {
-	// Check if element has already been injected
-	if (!elementExists(`[${store.state.config.name}=${name}]`)) {
-		// Decide how to add the content into the page
-		switch (how) {
-			case "append":
-				$(querySelector).append(content);
-				break;
-
-			case "prepend":
-				$(querySelector).prepend(content);
-				break;
-
-			case "after":
-				$(querySelector).after(content);
-				break;
-
-			case "before":
-				$(querySelector).before(content);
-				break;
-		}
-	}
-};
-
-export const padChar = (
-	str: string | number,
-	size = 5,
-	char = " ",
-	append = false
-): string => {
-	str = String(str);
-	while (str.length < size) str = append ? str + char : char + str;
-	return str;
-};
-
-/**
- * Remove every element that matches the selector
- */
-export const removeAll = (selector: string) => {
-	const $el = selectAll(selector);
-	if (!$el) return;
-	$el.forEach((el) => el.remove());
-};
-
-/**
- * Shorthand for querySelector
- */
-export const select = <E extends Element>(
-	selector: string,
-	from: Element | Document | null = document
-) => {
-	return from?.querySelector<E>(selector) ?? null;
-};
-
-/**
- * Shorthand for querySelectorAll
- */
-export const selectAll = <E extends Element>(
-	selector: string,
-	from: Element | Document | null = document
-) => {
-	return from?.querySelectorAll<E>(selector) ?? null;
-};
-
-/**
- * Returns the first `document.querySelectorAll` match from an array of selectors
- */
-export const selectAllFirstMatch = <E extends Element>(selectors: string[]) => {
-	let markup: any;
-	for (const selector of selectors) {
-		const $el = document.querySelectorAll(selector);
-		if ($el?.length) {
-			markup = $el;
-			break;
-		}
-	}
-	return markup as NodeListOf<E>;
-};
+export const notify = (message: string) =>
+	BdApi.UI.showToast(message, { type: "error", timeout: 6000 });

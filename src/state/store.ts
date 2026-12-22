@@ -1,91 +1,164 @@
-import { BDStorage } from "../lib/storage";
-import { mutate, mutateLogger } from "./mutate";
-import { StoreWithPersist, createJSONStorage } from "./persist";
-import { channelStore } from "./slices/channel/channelStore";
-import { configStore } from "./slices/config/configStore";
+import { PLUGIN } from "../config";
+import { isChannelId } from "../lib/helpers";
 
-/**
- * Main state store for entire app ⚡.
- *
- * Built from individual slices defined in `state/slices`. A slice is a way of namespacing state within the store.
- * In this context, slices are used only to organize big state objects (they do not limit functionality in any way).
- * An action in any slice can change the state of any other slice. This differs from Redux's `combineReducers`,
- * which can NOT be used to change the state of other reducers.
- *
- * @usage
- * Create a new slice by creating a directory with `[name]Store` and `[name]Actions` files. The store file only
- * contains an object (the initial state) for that slice. The actions contain functions that update the state.
- * Ideally, state updates should only be made from within actions. This ensures state updates are predictable.
- *
- * Slices are then combined into the main store below.
- *
- * @example
- * // Access state anywhere:
- * import { store } from "state";
- * const count = store.state.count.current;
- *
- * @example
- * // Access state within a component:
- * import { useStore } from "lib/hooks";
- * const count = useStore((state) => state.count.current);
- */
-export const store = new StoreWithPersist(
-	{
-		config: configStore,
-		channel: channelStore
-	},
-	{
-		name: "state",
-		storage: createJSONStorage(() => new BDStorage(configStore.nameTitle))
+type Settings = {
+	version: 1;
+	protectedChannels: string[];
+	ignoredRelease: string | null;
+};
+
+const fresh = (): Settings => ({
+	version: 1,
+	protectedChannels: [],
+	ignoredRelease: null
+});
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+function readSettings(raw: unknown): { settings: Settings; legacy: boolean } {
+	if (raw == null) return { settings: fresh(), legacy: false };
+	const data: unknown = typeof raw === "string" ? JSON.parse(raw) : raw;
+	if (!isRecord(data)) throw new Error("Invalid settings");
+	if (data.version === 0 && isRecord(data.state) && isRecord(data.state.channel)) {
+		// Carry forward only the protection policy. Never hydrate secrets or runtime config.
+		const settings = fresh();
+		for (const [id, value] of Object.entries(data.state.channel)) {
+			if (
+				!isChannelId(id) ||
+				!isRecord(value) ||
+				typeof value.enabled !== "boolean"
+			)
+				throw new Error("Invalid legacy channel");
+			if (value.enabled) settings.protectedChannels.push(id);
+		}
+		return { settings, legacy: true };
 	}
-);
+	if (
+		data.version !== 1 ||
+		!Array.isArray(data.protectedChannels) ||
+		!data.protectedChannels.every(isChannelId) ||
+		!(data.ignoredRelease === null || typeof data.ignoredRelease === "string")
+	)
+		throw new Error("Unknown settings");
+	return {
+		settings: {
+			version: 1,
+			protectedChannels: [...data.protectedChannels],
+			ignoredRelease: data.ignoredRelease
+		},
+		legacy: false
+	};
+}
 
-export default store;
-export type RootState = typeof store.state;
+export class ChannelStore {
+	private settings = fresh();
+	private readonly keys = new Map<string, CryptoKey>();
+	private generation = 0;
+	status: "loading" | "ready" | "legacy" | "invalid" | "unavailable" | "write-error" =
+		"loading";
 
-/**
- * Update store state.
- *
- * @param mutateFn - mutate current state (`draft`) which will become the the new state. Based on `immer`'s draft syntax - no need to return anything, just mutate the draft object.
- *
- * @example
- * import { updateState } from "state";
- * updateState((draft) => {
- * 	draft.count.current += 1;
- * });
- */
-export const updateState = (mutateFn: (draft: RootState) => void) => {
-	store.setState((state) => {
-		return mutate(state, mutateFn, {
-			callbacks: [mutateLogger],
-			mutateTitle: `(state)`
-		});
-	});
-};
+	async load() {
+		const generation = ++this.generation;
+		this.status = "loading";
+		this.keys.clear();
+		let raw: unknown;
+		try {
+			raw = await BdApi.Data.load(PLUGIN, "state");
+		} catch {
+			if (generation === this.generation) this.status = "unavailable";
+			return;
+		}
+		if (generation !== this.generation) return;
+		try {
+			const { settings, legacy } = readSettings(raw);
+			this.settings = settings;
+			this.status = legacy ? "legacy" : "ready";
+		} catch {
+			this.status = "invalid";
+		}
+	}
 
-/**
- * Update a slice of the store.
- *
- * @param slice - name of the slice (top-level object key) to update
- * @param mutateFn - mutate current state (`draft`) which will become the the new state. Based on `immer`'s draft syntax - no need to return anything, just mutate the draft object.
- *
- * @example
- * import { updateSlice } from "state";
- * updateSlice("count", (draftSlice) => {
- * 	draftSlice.current += 1;
- * });
- */
-export const updateSlice = <T extends keyof RootState>(
-	slice: T,
-	mutateFn: (draftSlice: RootState[T]) => void
-) => {
-	store.setState((state) => {
-		return {
-			...state,
-			[slice]: mutate(state[slice], mutateFn, {
-				callbacks: [mutateLogger],
-				mutateTitle: `(slice) ${slice}`
+	clear() {
+		this.generation++;
+		this.keys.clear();
+		this.settings = fresh();
+		this.status = "loading";
+	}
+
+	get ignoredRelease() {
+		return this.settings.ignoredRelease;
+	}
+	get hasProtectedChats() {
+		return this.settings.protectedChannels.length > 0;
+	}
+	protected(id: string) {
+		return this.settings.protectedChannels.includes(id);
+	}
+	key(id: string) {
+		return this.status === "ready" ? this.keys.get(id) : undefined;
+	}
+
+	// Only an explicit user action may replace a legacy or unreadable record.
+	recover() {
+		if (this.status === "legacy") return this.write(this.settings);
+		if (this.status === "invalid") return this.write(fresh());
+		return false;
+	}
+
+	dismiss(version: string) {
+		return (
+			this.status === "ready" &&
+			this.write({ ...this.settings, ignoredRelease: version })
+		);
+	}
+
+	unlock(id: string, key: CryptoKey) {
+		if (this.status !== "ready" || !isChannelId(id)) return false;
+		if (
+			!this.protected(id) &&
+			!this.write({
+				...this.settings,
+				protectedChannels: [...this.settings.protectedChannels, id]
 			})
-		};
-	});
-};
+		)
+			return false;
+		this.keys.set(id, key);
+		return true;
+	}
+
+	forget(id: string) {
+		this.keys.delete(id);
+	}
+
+	disable(id: string) {
+		if (this.status !== "ready" || !this.protected(id)) return false;
+		if (
+			!this.write({
+				...this.settings,
+				protectedChannels: this.settings.protectedChannels.filter(
+					(channel) => channel !== id
+				)
+			})
+		)
+			return false;
+		this.keys.delete(id);
+		return true;
+	}
+
+	private write(next: Settings) {
+		// BetterDiscord's Data API is synchronous. Verify writes before changing the lock.
+		try {
+			const value = JSON.stringify(next);
+			BdApi.Data.save(PLUGIN, "state", value);
+			if (BdApi.Data.load(PLUGIN, "state") !== value)
+				throw new Error("Save failed");
+			this.settings = next;
+			this.status = "ready";
+			return true;
+		} catch {
+			this.keys.clear();
+			this.status = "write-error";
+			return false;
+		}
+	}
+}

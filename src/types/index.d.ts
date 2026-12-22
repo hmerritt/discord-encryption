@@ -1,72 +1,31 @@
-import { LogFn, LogLevels, LogStoreType, LognFn } from "../lib/log";
-
-type BdApiPartial = {
-	ContextMenu: any;
-	DOM: any;
+type Original = (...args: any[]) => any;
+type PluginAPI = {
 	Data: {
-		delete: (pluginName: string, key: string) => void;
-		load: (pluginName: string, key?: string) => any;
-		save: (pluginName: string, key: string, data: any) => void;
+		load(plugin: string, key: string): unknown;
+		save(plugin: string, key: string, value: string): void;
 	};
 	Patcher: {
 		instead(
-			caller: string,
-			target: object,
+			owner: string,
+			module: object,
 			method: string,
-			callback: (
-				instance: unknown,
-				args: any[],
-				original: (...args: any[]) => any
-			) => unknown
-		): () => void;
-		after(
-			caller: string,
-			target: object,
-			method: string,
-			callback: (instance: unknown, args: any[], result: unknown) => unknown
-		): () => void;
-		unpatchAll(caller: string): void;
+			callback: (instance: unknown, args: any[], original: Original) => unknown
+		): (() => void) | null;
+		unpatchAll(owner: string): void;
 	};
-	Plugins: any;
-	React: any;
-	ReactDOM: {
-		createRoot: (container: Element | DocumentFragment) => {
-			render: (node: any) => void;
-			unmount: () => void;
-		};
-		[x: string]: any;
-	};
-	ReactUtils: any;
-	Themes: any;
-	UI: any;
-	Utils: any;
+	UI: { showToast(message: string, options: { type: string; timeout: number }): void };
 	Webpack: {
-		getByKeys: (...args: any[]) => any;
-		[x: string]: any;
+		getByKeys(...keys: any[]): any;
+		getStore?(name: string): any;
 	};
-	[x: string]: any;
+	React: any;
+	ReactDOM?: {
+		createRoot(container: Element): { render(node: unknown): void; unmount(): void };
+	};
 };
-
 declare global {
-	var BdApi: BdApiPartial;
-
-	var log: LogFn;
-	var logn: LognFn;
-	var logLevel: LogLevels;
-	var logStore: LogStoreType;
-
-	interface Window {
-		BdApi: BdApiPartial;
-
-		log: LogFn;
-		logn: LognFn;
-		logLevel: LogLevels;
-		logStore: LogStoreType;
-	}
-
-	// Custom template literal tags (used to minify during build)
+	var BdApi: PluginAPI;
 	function css(template: TemplateStringsArray, ...args: any[]): string;
 	function html(template: TemplateStringsArray, ...args: any[]): string;
 }
-
 export {};

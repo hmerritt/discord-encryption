@@ -2,4 +2,4 @@
 /.yarn/releases/*         binary
 /.yarn/plugins/**/*       binary
 /.pnp.*                   binary linguist-generated
-encryption.plugin.js      linguist-vendored
+encryption.plugin.js      linguist-vendored text eol=lf

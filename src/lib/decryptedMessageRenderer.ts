@@ -29,17 +29,16 @@ type ReactRoot = {
 };
 
 type RenderedMessage = {
-	channelId: string;
+	id: string;
 	ciphertext: string;
-	password: string;
-	mount?: HTMLElement;
+	child: Node;
+	plaintext?: string;
 	root?: ReactRoot;
 };
 
 const renderedMessages = new Map<HTMLElement, RenderedMessage>();
 
 let markdownParser: DiscordMarkdownParser | null | undefined;
-let removalObserver: MutationObserver | undefined;
 let warnedAboutFallback = false;
 
 const isMarkdownParser = (value: unknown): value is DiscordMarkdownParser => {
@@ -52,10 +51,10 @@ const isMarkdownParser = (value: unknown): value is DiscordMarkdownParser => {
 	);
 };
 
-const warnOnce = (message: string, error?: unknown) => {
+const warnOnce = (message: string) => {
 	if (warnedAboutFallback) return;
 	warnedAboutFallback = true;
-	log.warn(message, error);
+	log.warn(message);
 };
 
 const resolveMarkdownParser = (): DiscordMarkdownParser | null => {
@@ -69,11 +68,10 @@ const resolveMarkdownParser = (): DiscordMarkdownParser | null => {
 			{ searchExports: true }
 		);
 		markdownParser = isMarkdownParser(candidate) ? candidate : null;
-	} catch (error) {
+	} catch {
 		markdownParser = null;
 		warnOnce(
-			"Could not resolve Discord's Markdown parser; decrypted messages will use safe plaintext.",
-			error
+			"Could not resolve Discord's Markdown parser; decrypted messages will use safe plaintext."
 		);
 	}
 
@@ -85,71 +83,45 @@ const resolveMarkdownParser = (): DiscordMarkdownParser | null => {
 	return markdownParser;
 };
 
-const releaseRenderedMessage = (element: HTMLElement, restoreCiphertext: boolean) => {
-	const rendered = renderedMessages.get(element);
-	if (!rendered) return;
-
-	try {
-		rendered.root?.unmount();
-	} catch (error) {
-		log.warn("Could not unmount a decrypted message renderer.", error);
-	}
-
-	renderedMessages.delete(element);
-	element.classList.remove("decrypted", "not-decrypted");
-
-	if (restoreCiphertext && element.isConnected) {
-		element.replaceChildren(document.createTextNode(rendered.ciphertext));
-	}
-};
-
-const cleanDetachedRenderers = () => {
-	for (const [element, rendered] of renderedMessages) {
-		if (!element.isConnected || (rendered.mount && !rendered.mount.isConnected)) {
-			releaseRenderedMessage(element, false);
-		}
-	}
-};
-
-export const initializeDecryptedMessageRenderer = () => {
-	resolveMarkdownParser();
-
-	if (removalObserver || !document.body) return;
-	removalObserver = new MutationObserver(cleanDetachedRenderers);
-	removalObserver.observe(document.body, { childList: true, subtree: true });
-};
-
-export const cleanupDecryptedMessageRenderer = () => {
-	removalObserver?.disconnect();
-	removalObserver = undefined;
-
-	for (const element of [...renderedMessages.keys()]) {
-		releaseRenderedMessage(element, true);
-	}
-
-	markdownParser = undefined;
-	warnedAboutFallback = false;
-};
-
-export const getRenderedCiphertext = (element: HTMLElement) =>
-	renderedMessages.get(element)?.ciphertext;
-
-export const isMessageRenderedFor = (
-	element: HTMLElement,
-	ciphertext: string,
-	channelId: string,
-	password: string
-) => {
-	const rendered = renderedMessages.get(element);
+// Only restore content while the plugin still owns this exact message and child.
+export const ownsRender = (element: HTMLElement) => {
+	const entry = renderedMessages.get(element);
 	return (
-		rendered?.ciphertext === ciphertext &&
-		rendered.channelId === channelId &&
-		rendered.password === password
+		!!entry &&
+		entry.id === element.id &&
+		element.childNodes.length === 1 &&
+		element.firstChild === entry.child &&
+		(entry.plaintext === undefined || entry.child.textContent === entry.plaintext)
 	);
 };
 
 export const restoreRenderedMessage = (element: HTMLElement) => {
-	releaseRenderedMessage(element, true);
+	const entry = renderedMessages.get(element);
+	const restore = ownsRender(element);
+	renderedMessages.delete(element);
+	element.classList.remove("decrypted", "not-decrypted");
+	delete element.dataset.encryptionStatus;
+	try {
+		entry?.root?.unmount();
+	} catch {
+		log.warn("Could not unmount a message renderer.");
+	}
+	if (entry && restore) {
+		element.replaceChildren(document.createTextNode(entry.ciphertext));
+	} else if (
+		entry &&
+		entry.child.parentNode === element &&
+		(entry.plaintext === undefined || entry.child.textContent === entry.plaintext)
+	) {
+		// A recycled container can keep our old child beside new host content.
+		element.removeChild(entry.child);
+	}
+};
+
+export const cleanupDecryptedMessageRenderer = () => {
+	for (const element of renderedMessages.keys()) restoreRenderedMessage(element);
+	markdownParser = undefined;
+	warnedAboutFallback = false;
 };
 
 export const setDecryptedMessageState = (
@@ -158,22 +130,24 @@ export const setDecryptedMessageState = (
 ) => {
 	element.classList.toggle("decrypted", state === "decrypted");
 	element.classList.toggle("not-decrypted", state === "not-decrypted");
-};
-
-const renderPlaintext = (element: HTMLElement, plaintext: string) => {
-	element.replaceChildren(document.createTextNode(plaintext));
+	if (state === "pending") delete element.dataset.encryptionStatus;
+	else element.dataset.encryptionStatus = state;
 };
 
 export const renderDecryptedMessage = (
 	element: HTMLElement,
 	plaintext: string,
 	ciphertext: string,
-	channelId = getChannelId(),
-	password = ""
+	channelId = getChannelId()
 ) => {
-	releaseRenderedMessage(element, false);
+	restoreRenderedMessage(element);
 
-	const rendered: RenderedMessage = { channelId, ciphertext, password };
+	const rendered: RenderedMessage = {
+		id: element.id,
+		ciphertext,
+		child: document.createTextNode(plaintext),
+		plaintext
+	};
 	const parser = resolveMarkdownParser();
 
 	if (parser) {
@@ -201,9 +175,10 @@ export const renderDecryptedMessage = (
 
 			element.replaceChildren(mount);
 			root.render(node);
-			rendered.mount = mount;
+			rendered.child = mount;
+			delete rendered.plaintext;
 			rendered.root = root;
-		} catch (error) {
+		} catch {
 			try {
 				root?.unmount();
 			} catch {
@@ -211,13 +186,12 @@ export const renderDecryptedMessage = (
 			}
 			markdownParser = null;
 			warnOnce(
-				"Discord's Markdown parser failed; decrypted messages will use safe plaintext.",
-				error
+				"Discord's Markdown parser failed; decrypted messages will use safe plaintext."
 			);
-			renderPlaintext(element, plaintext);
+			element.replaceChildren(rendered.child);
 		}
 	} else {
-		renderPlaintext(element, plaintext);
+		element.replaceChildren(rendered.child);
 	}
 
 	renderedMessages.set(element, rendered);

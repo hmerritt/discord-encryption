@@ -426,13 +426,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/store@npm:^0.11.3":
-  version: 0.11.3
-  resolution: "@tanstack/store@npm:0.11.3"
-  checksum: 10/fc9a7a0d2824cf56f0bbfcc15168f86e69505b4ef7f50b80a8fdd39b5ee23ef522dff9c9244fa6169f84ea3c3f9ad1466c7887df442dd3c44dbf5806ff945243
-  languageName: node
-  linkType: hard
-
 "@trivago/prettier-plugin-sort-imports@npm:^7.0.0":
   version: 7.0.0
   resolution: "@trivago/prettier-plugin-sort-imports@npm:7.0.0"
@@ -500,13 +493,6 @@ __metadata:
   version: 7.0.2
   resolution: "@types/html-minifier-terser@npm:7.0.2"
   checksum: 10/312d9285b034538fc8c851d99b5cc47f83e802f0dccc1be4adf10d4ee881d92d14f97ca1862313a827b844a7f71db6ab80198d7741f1747a9bcf7de77181ce40
-  languageName: node
-  linkType: hard
-
-"@types/jquery@npm:^4.0.1":
-  version: 4.0.1
-  resolution: "@types/jquery@npm:4.0.1"
-  checksum: 10/b98d863761b51f2346f870eb7022977f47afa7040594aaf9e72ed9261dab57077a5b79c034a263d17441b2c9b7a6157e73ee2380f2859b682bc49c9ff47e72d7
   languageName: node
   linkType: hard
 
@@ -814,13 +800,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"dayjs@npm:^1.11.23":
-  version: 1.11.23
-  resolution: "dayjs@npm:1.11.23"
-  checksum: 10/61d29544ca1553369f75541b5abf9c1bb6a978991498923a2d5721c9df3eca513b2c15ff5534de6930dc553de5d6f2b8f8047149f3528df906b21f51df637463
-  languageName: node
-  linkType: hard
-
 "decimal.js@npm:^10.6.0":
   version: 10.6.0
   resolution: "decimal.js@npm:10.6.0"
@@ -839,18 +818,13 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "discord-encryption@workspace:."
   dependencies:
-    "@tanstack/store": "npm:^0.11.3"
     "@trivago/prettier-plugin-sort-imports": "npm:^7.0.0"
     "@types/clean-css": "npm:^4.2.11"
     "@types/html-minifier-terser": "npm:^7.0.2"
-    "@types/jquery": "npm:^4.0.1"
     "@types/node": "npm:^26.6.12"
     clean-css: "npm:^5.3.3"
-    dayjs: "npm:^1.11.23"
     html-minifier-terser: "npm:^7.2.0"
-    jquery: "npm:^4.1.0"
     jsdom: "npm:^31.3.0"
-    prepend-file: "npm:^2.0.2"
     prettier: "npm:^3.10.3"
     rolldown: "npm:^1.5.1"
     tslib: "npm:^2.9.1"
@@ -1045,7 +1019,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"graceful-fs@npm:^4.2.11, graceful-fs@npm:^4.2.6":
+"graceful-fs@npm:^4.2.6":
   version: 4.2.12
   resolution: "graceful-fs@npm:4.2.12"
   checksum: 10/80fdd8384a2bbc94cc32dca8b7fdf011c6bc11bb96c296c8329a3c3515010956921c5080c4bd2f1a1becdf7655e5fcc691afc63ebb0c1d3da5d6afe4a17d471f
@@ -1109,13 +1083,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"is-stream@npm:^4.0.1":
-  version: 4.0.1
-  resolution: "is-stream@npm:4.0.1"
-  checksum: 10/cbea3f1fc271b21ceb228819d0c12a0965a02b57f39423925f99530b4eb86935235f258f06310b67cd02b2d10b49e9a0998f5ececf110ab7d3760bae4055ad23
-  languageName: node
-  linkType: hard
-
 "isexe@npm:^4.0.0":
   version: 4.0.0
   resolution: "isexe@npm:4.0.0"
@@ -1127,13 +1094,6 @@ __metadata:
   version: 0.7.1
   resolution: "javascript-natural-sort@npm:0.7.1"
   checksum: 10/7bf6eab67871865d347f09a95aa770f9206c1ab0226bcda6fdd9edec340bf41111a7f82abac30556aa16a21cfa3b2b1ca4a362c8b73dd5ce15220e5d31f49d79
-  languageName: node
-  linkType: hard
-
-"jquery@npm:^4.1.0":
-  version: 4.1.0
-  resolution: "jquery@npm:4.1.0"
-  checksum: 10/e0d2655d01fdb876dd6120cc2809e9b41a9d0442ee6226419f71f0355c4491934134abbcb1e9a42dea0357d9738d7d0b878d1a0ec937a311fecbaa03608b2754
   languageName: node
   linkType: hard
 
@@ -1476,15 +1436,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prepend-file@npm:^2.0.2":
-  version: 2.0.2
-  resolution: "prepend-file@npm:2.0.2"
-  dependencies:
-    temp-write: "npm:^6.0.1"
-  checksum: 10/0d2db065a9c4fa31dbc33dd74197f9700d2f7a0a0e445344f7d9628e4d5e3ae1c8391422c350d891597d8b7333f586bd021b2a5de30660c2858cb5db7c22397b
-  languageName: node
-  linkType: hard
-
 "prettier@npm:^3.10.3":
   version: 3.10.3
   resolution: "prettier@npm:3.10.3"
@@ -1629,24 +1580,6 @@ __metadata:
   version: 8.1.12
   resolution: "tar@npm:8.1.12"
   checksum: 10/98b6e60addf6924ad5d52e2f6475dbf8a9439f43f0946b1470c4c8b88a7c72b51a7f0aca9af71ef284555f4c2424f62acf62488bde70a3bb5d11ba95a1558035
-  languageName: node
-  linkType: hard
-
-"temp-dir@npm:^3.0.0":
-  version: 3.0.0
-  resolution: "temp-dir@npm:3.0.0"
-  checksum: 10/577211e995d1d584dd60f1469351d45e8a5b4524e4a9e42d3bdd12cfde1d0bb8f5898311bef24e02aaafb69514c1feb58c7b4c33dcec7129da3b0861a4ca935b
-  languageName: node
-  linkType: hard
-
-"temp-write@npm:^6.0.1":
-  version: 6.0.1
-  resolution: "temp-write@npm:6.0.1"
-  dependencies:
-    graceful-fs: "npm:^4.2.11"
-    is-stream: "npm:^4.0.1"
-    temp-dir: "npm:^3.0.0"
-  checksum: 10/e3760ce15a7a6b840ef510c2becefb026f526bfa7117ba623833bc77a76a470f8ae17e10e43b8d3a82059a16dae0ed068f2c6a669569e1d26ed1f01d8a11872b
   languageName: node
   linkType: hard
 

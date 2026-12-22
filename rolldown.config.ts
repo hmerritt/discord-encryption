@@ -1,7 +1,7 @@
 import { defineConfig } from "rolldown";
 
 import { cssMinify, htmlMinify } from "./scripts/minify";
-import { configStore } from "./src/state/slices/config/configStore";
+import { FILENAME } from "./src/config";
 
 // https://rollupjs.org/introduction/
 export default defineConfig({
@@ -12,7 +12,7 @@ export default defineConfig({
 		extensions: [".ts", ".js", ".tsx", ".jsx"]
 	},
 	output: {
-		file: configStore.outputFile,
+		file: FILENAME,
 		format: "cjs",
 		sourcemap: false,
 		minify: true
