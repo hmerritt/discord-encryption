@@ -9,7 +9,9 @@ export const styles = css`
 		width: 36px;
 		height: 36px;
 		padding: 0;
-		margin: 0 4px;
+		/* Offset Discord's attachment padding without moving the text field. */
+		margin: 0;
+		margin-inline: -10px 18px;
 		border: 0;
 		border-radius: 8px;
 		outline: none;
