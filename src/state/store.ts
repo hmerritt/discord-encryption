@@ -34,7 +34,6 @@ export const store = new StoreWithPersist(
 		config: configStore,
 		channel: channelStore
 	},
-	{},
 	{
 		name: "state",
 		storage: createJSONStorage(() => new BDStorage(configStore.nameTitle))

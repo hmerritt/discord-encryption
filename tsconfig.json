@@ -2,14 +2,13 @@
 	"compilerOptions": {
 		"allowJs": true,
 		"allowSyntheticDefaultImports": true,
-		"baseUrl": "src",
-		"lib": ["es6", "ES2021.String", "dom"],
+		"lib": ["es2022", "dom"],
 		"module": "es2022",
-		"moduleResolution": "Node",
+		"moduleResolution": "bundler",
 		"noEmit": true,
 		"resolveJsonModule": true,
 		"target": "es2022",
-		"typeRoots": ["./node_modules/@types", "./src/types"]
+		"types": ["node"]
 	},
-	"include": ["src/**/*", "scripts/**/*", "rolldown.config.ts"]
+	"include": ["src/**/*", "scripts/**/*", "tests/**/*", "rolldown.config.ts"]
 }

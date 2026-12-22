@@ -58,10 +58,13 @@ This plugin uses [`rolldown`](https://rolldown.rs/) to bundle what's in `src` in
 
 Getting `rolldown` to work with `BetterDiscord` was a **gamechanger** as it allows the plugin to use multiple src files instead of just one. This makes development much nicer.
 
-How to build Build:
+Use Node.js 26 LTS and the Yarn version pinned in this repository.
 
-```
-$ yarn && yarn build
+```sh
+yarn install --immutable
+yarn typecheck
+yarn test
+yarn build
 ```
 
-> This runs both `rolldown`, and a `build-patch` script to add the required `BetterDiscord` META tags.
+The build runs Rolldown and adds the BetterDiscord metadata to `encryption.plugin.js`. On Windows, it also copies the file into your BetterDiscord plugins folder if that folder exists.

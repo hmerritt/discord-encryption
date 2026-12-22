@@ -4,7 +4,7 @@
  * Inspired by Zustand's persist middleware:
  * https://github.com/pmndrs/zustand/blob/main/src/middleware/persist.ts
  */
-import { Store, StoreOptions } from "@tanstack/store";
+import { Store } from "@tanstack/store";
 
 import { run, runSync } from "../lib/helpers";
 import { createBackgroundScheduler } from "../lib/scheduler";
@@ -123,18 +123,14 @@ export class StoreWithPersist<TState> extends Store<TState> {
 		name: string;
 		options: PersistOptions<TState>;
 		clearStorage: () => void;
-		rehydrate?: () => Promise<void>;
+		rehydrate: () => Promise<void>;
 		hasHydrated?: () => boolean;
 		onHydrate?: (callback: () => void) => () => void;
 		onFinishHydration?: (callback: () => void) => () => void;
 	};
 
-	constructor(
-		initialState: TState,
-		storeOptions: StoreOptions<TState>,
-		persistOptions: PersistOptions<TState>
-	) {
-		super(initialState, storeOptions);
+	constructor(initialState: TState, persistOptions: PersistOptions<TState>) {
+		super(initialState);
 
 		this.hasHydrated = false;
 		this.hydrationListeners = new Set<PersistListener<TState>>();
@@ -262,7 +258,7 @@ export class StoreWithPersist<TState> extends Store<TState> {
 			stateFromStorage = merge!(migratedState, this.state);
 
 			// Update state
-			this.setState(stateFromStorage);
+			this.setState(() => stateFromStorage);
 
 			if (isMigrated) {
 				// We do not need the result of setItem, but we should catch errors if it fails

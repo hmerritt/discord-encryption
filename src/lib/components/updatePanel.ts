@@ -1,6 +1,5 @@
-import { setIgnoreUpdate } from "state/actions";
-import { store } from "state/store";
-
+import { setIgnoreUpdate } from "../../state/actions";
+import { store } from "../../state/store";
 import { fade, inject } from "../helpers";
 
 /**

@@ -1,5 +1,3 @@
-import { getChannel, setLatestVersion, setUpdateAvailable } from "state/actions";
-
 import { encryptionButton, encryptionInput, updatePanel } from "./lib/components";
 import {
 	PREFIX,
@@ -16,6 +14,7 @@ import {
 	removeAll,
 	styles
 } from "./lib/index";
+import { getChannel, setLatestVersion, setUpdateAvailable } from "./state/actions";
 import { store } from "./state/index";
 
 type MessageActions = {

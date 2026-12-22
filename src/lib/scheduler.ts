@@ -3,19 +3,6 @@
  * falling back to idle callbacks for legacy support.
  */
 
-export interface SchedulerPostTaskOptions {
-	priority?: "user-blocking" | "user-visible" | "background";
-	delay?: number;
-	signal?: AbortSignal;
-}
-
-export interface Scheduler {
-	postTask<T = void>(
-		callback: () => T | Promise<T>,
-		options?: SchedulerPostTaskOptions
-	): Promise<T>;
-}
-
 export const supportsScheduler =
 	typeof window !== "undefined" && "scheduler" in window && "TaskController" in window;
 
@@ -49,12 +36,10 @@ const createPostTaskScheduler = <Args extends any[]>(
 	return (...args: Args) => {
 		if (controller) controller.abort();
 
-		// We can safely cast because we checked support in createBackgroundScheduler
-		const ControllerClass = window.TaskController as new () => TaskController;
-		controller = new ControllerClass();
+		controller = new window.TaskController();
 
 		window.scheduler
-			?.postTask(() => fn(...args), {
+			.postTask(() => fn(...args), {
 				priority: "background",
 				delay,
 				signal: controller.signal

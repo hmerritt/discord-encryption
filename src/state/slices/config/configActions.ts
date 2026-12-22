@@ -1,4 +1,4 @@
-import { updateSlice } from "state/index";
+import { updateSlice } from "../../index";
 
 export const setLatestVersion = (version: string) => {
 	updateSlice("config", (c) => {

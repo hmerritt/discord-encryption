@@ -5,14 +5,14 @@ export const cssMinify = () => {
 	const cleanCss = new CleanCSS();
 	return {
 		name: "minify-css-template-strings",
-		transform(code) {
-			// Updated Regex: Captures the property and the raw content separately
-			const cssRegex = /\b(css)(`[\s\S]*?`)/g;
+		transform(code: string) {
+			// Capture the template string without its CSS tag.
+			const cssRegex = /\bcss(`[\s\S]*?`)/g;
 			if (!cssRegex.test(code)) return null;
 
 			const transformedCode = code.replace(
 				cssRegex,
-				(match, tag, templateString) => {
+				(match, templateString: string) => {
 					// SAFETY CHECK: Abort if the string contains JS interpolation (${...})
 					// Minifying partial CSS fragments mixed with JS is unsafe via Regex.
 					if (templateString.includes("${")) {
@@ -28,7 +28,7 @@ export const cssMinify = () => {
 					// Handle minification errors/warnings if necessary
 					if (output.errors.length || !output.styles) return match;
 
-					// 3. Rebuild preserving the tag.
+					// 3. Replace the tagged template with the minified string.
 					return `\`${output.styles}\``;
 				}
 			);

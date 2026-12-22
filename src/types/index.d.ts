@@ -1,5 +1,4 @@
 import { LogFn, LogLevels, LogStoreType, LognFn } from "../lib/log";
-import { Scheduler } from "../lib/scheduler";
 
 type BdApiPartial = {
 	ContextMenu: any;
@@ -9,7 +8,25 @@ type BdApiPartial = {
 		load: (pluginName: string, key?: string) => any;
 		save: (pluginName: string, key: string, data: any) => void;
 	};
-	Patcher: any;
+	Patcher: {
+		instead(
+			caller: string,
+			target: object,
+			method: string,
+			callback: (
+				instance: unknown,
+				args: any[],
+				original: (...args: any[]) => any
+			) => unknown
+		): () => void;
+		after(
+			caller: string,
+			target: object,
+			method: string,
+			callback: (instance: unknown, args: any[], result: unknown) => unknown
+		): () => void;
+		unpatchAll(caller: string): void;
+	};
 	Plugins: any;
 	React: any;
 	ReactDOM: {
@@ -38,10 +55,6 @@ declare global {
 	var logLevel: LogLevels;
 	var logStore: LogStoreType;
 
-	interface TaskController extends AbortController {
-		setPriority(priority: string): void;
-	}
-
 	interface Window {
 		BdApi: BdApiPartial;
 
@@ -49,12 +62,9 @@ declare global {
 		logn: LognFn;
 		logLevel: LogLevels;
 		logStore: LogStoreType;
-
-		scheduler?: Scheduler;
-		TaskController?: new (options?: { priority?: string }) => TaskController;
 	}
 
-	// Curstom template literal tags (used to minify during build)
+	// Custom template literal tags (used to minify during build)
 	function css(template: TemplateStringsArray, ...args: any[]): string;
 	function html(template: TemplateStringsArray, ...args: any[]): string;
 }

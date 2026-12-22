@@ -32,7 +32,7 @@ const markup = () => {
 	};
 
 	// Toggle between **** and text for the password
-	$div.querySelector("svg").onclick = (evt: any) => {
+	$div.querySelector("svg")?.addEventListener("click", (evt) => {
 		evt.preventDefault();
 		if ($("#encryptionInput input").attr("type") === "password") {
 			$("#encryptionInput input").attr("type", "text");
@@ -42,14 +42,14 @@ const markup = () => {
 			$("#encryptionInput svg path").attr("d", iconEyeSlashPartial);
 		}
 		select<HTMLInputElement>(`#encryptionInput input`)?.focus();
-	};
+	});
 
 	// Close input on enter
-	$div.querySelector("input").onkeyup = (evt: any) => {
+	$div.querySelector("input")?.addEventListener("keyup", (evt) => {
 		if (evt.key === "Enter") {
 			toggleInput("hide");
 		}
-	};
+	});
 
 	return $div;
 };

@@ -1,10 +1,10 @@
 import { minify } from "html-minifier-terser";
 
-// A simple custom plugin to find and minify CSS in template strings
+// A simple custom plugin to find and minify HTML in template strings
 export const htmlMinify = () => {
 	return {
 		name: "minify-html-template-strings",
-		async transform(code) {
+		async transform(code: string) {
 			// This regex looks for 'html' followed by a backtick,
 			// and captures the content within the backticks.
 			const htmlRegex = /html`([\s\S]*?)`/g;
@@ -15,7 +15,7 @@ export const htmlMinify = () => {
 			for (const match of matches) {
 				// match[0] is the full match (e.g., html`...`)
 				// match[1] is the raw HTML content inside the backticks
-				const [fullMatch, rawHtml] = match as RegExpMatchArray;
+				const [fullMatch, rawHtml] = match;
 
 				if (rawHtml === undefined) {
 					continue;

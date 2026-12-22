@@ -1,6 +1,5 @@
-import { store, updateSlice } from "state/index";
-
 import { getChannelId } from "../../../lib/helpers";
+import { store, updateSlice } from "../../index";
 import { defaultChannel } from "./channelStore";
 
 export const getChannel = (channelId = getChannelId()) => {

@@ -12,7 +12,7 @@ export const elementExists = (querySelector: string) => {
 /**
  * Fade an object in/out.
  */
-export const fade = (querySelector, fadeType, delay = 0) => {
+export const fade = (querySelector: string, fadeType: "in" | "out", delay = 0) => {
 	setTimeout(function () {
 		if (fadeType === "in") {
 			$(querySelector).removeClass("fadeOutDown").addClass("fadeInUp");
@@ -29,7 +29,7 @@ export const fade = (querySelector, fadeType, delay = 0) => {
  * The channel id for current chat.
  */
 export const getChannelId = () => {
-	return window.location.pathname.split("/").pop();
+	return window.location.pathname.split("/").pop() ?? "";
 };
 
 /**
@@ -120,11 +120,9 @@ export const removeAll = (selector: string) => {
  */
 export const select = <E extends Element>(
 	selector: string,
-	from: Element | Document = undefined
+	from: Element | Document | null = document
 ) => {
-	if (from === undefined) from = document;
-	else if (from === null) return null;
-	return from.querySelector(selector) as E;
+	return from?.querySelector<E>(selector) ?? null;
 };
 
 /**
@@ -132,11 +130,9 @@ export const select = <E extends Element>(
  */
 export const selectAll = <E extends Element>(
 	selector: string,
-	from: Element | Document = undefined
+	from: Element | Document | null = document
 ) => {
-	if (from === undefined) from = document;
-	else if (from === null) return null;
-	return from.querySelectorAll(selector) as NodeListOf<E>;
+	return from?.querySelectorAll<E>(selector) ?? null;
 };
 
 /**
