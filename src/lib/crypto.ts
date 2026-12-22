@@ -1,6 +1,6 @@
 // v2 binds protected text to its destination and uses a fixed, versioned KDF profile.
 export const PREFIX = "#!enc/v2/";
-export const MIN_PASSPHRASE = 12;
+export const MIN_PASSPHRASE = 3;
 const SALT = 16;
 const IV = 12;
 const TAG = 16;
