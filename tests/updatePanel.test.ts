@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RELEASES, RELEASE_API } from "../src/config";
 import { UpdatePanel, newerRelease } from "../src/lib/components/updatePanel";
 import { ChannelStore } from "../src/state/store";
+import { profile } from "./profile";
 
 let store: ChannelStore, panel: UpdatePanel;
 const mockFetch = vi.fn();
@@ -13,6 +14,7 @@ const check = () => panel.check(store, changed);
 beforeEach(async () => {
 	let saved: unknown;
 	vi.stubGlobal("BdApi", {
+		Webpack: { getStore: profile().getStore },
 		Data: {
 			load: () => saved,
 			save: (_name: string, _key: string, data: string) => {

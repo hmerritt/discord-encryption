@@ -61,7 +61,7 @@ export class LockControls {
 		if (!container?.querySelector(anchors)) return;
 		const id = channelFor(target);
 		if (
-			this.store.status === "ready" &&
+			!this.store.sendingPaused &&
 			id &&
 			!this.store.protected(id) &&
 			!this.store.protected(getChannelId())
@@ -103,7 +103,15 @@ export class LockControls {
 				anchor.after(button);
 			}
 			const id = channelFor(anchor);
-			const ready = this.store.status === "ready";
+			const ready =
+				!this.store.sendingPaused &&
+				(!this.store.vaultError || !this.store.protected(id));
+			const quick =
+				this.store.manual(id) &&
+				this.store.saved(id) &&
+				!this.store.vaultLocked &&
+				this.store.protected(id) &&
+				ready;
 			const state =
 				!ready || !selected || selected !== id
 					? "blocked"
@@ -116,18 +124,25 @@ export class LockControls {
 				state === "blocked"
 					? "Sending paused"
 					: state === "locked"
-						? "Unlock"
+						? this.store.vaultLocked
+							? "Unlock vault"
+							: "Unlock"
 						: state === "on"
 							? "Text only"
 							: "Off";
 			button.dataset.state = state;
 			const span = button.querySelector("span")!;
 			if (span.textContent !== label) span.textContent = label;
-			button.title = "Encryption · " + label + ". " + warning;
+			button.title =
+				"Encryption · " +
+				label +
+				". " +
+				(quick ? "Right-click for settings. " : "") +
+				warning;
 			button.setAttribute("aria-label", button.title);
 			button.disabled = this.store.status === "loading" || !id || selected !== id;
 			const owner = button;
-			const edit = () => {
+			const edit = (unlock: boolean) => {
 				if (
 					!owner.isConnected ||
 					channelFor(anchor) !== id ||
@@ -136,12 +151,12 @@ export class LockControls {
 					this.refresh();
 					return;
 				}
-				this.prompt.show(id, owner);
+				this.prompt.show(id, owner, unlock);
 			};
-			button.onclick = edit;
+			button.onclick = () => edit(quick);
 			button.oncontextmenu = (event) => {
 				event.preventDefault();
-				edit();
+				edit(false);
 			};
 		}
 	}

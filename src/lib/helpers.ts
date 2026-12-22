@@ -1,6 +1,11 @@
 export const isChannelId = (id: unknown): id is string =>
 	typeof id === "string" && /^\d{1,20}$/.test(id);
 
+export const getAccountId = (): string => {
+	const id = BdApi.Webpack.getStore?.("UserStore")?.getCurrentUser?.()?.id;
+	return isChannelId(id) ? id : "";
+};
+
 export const getChannelId = (): string => {
 	// Linked messages end in a message ID, not the destination.
 	const route = /^\/channels\/(?:@me|\d+)\/(\d+)(?:\/\d+)?\/?$/.exec(

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PREFIX, decrypt } from "../src/lib/crypto";
 import { MessageReader } from "../src/lib/messageReader";
 import { ChannelStore } from "../src/state/store";
+import { profile } from "./profile";
 
 vi.mock("../src/lib/crypto", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../src/lib/crypto")>()),
@@ -12,7 +13,7 @@ vi.mock("../src/lib/crypto", async (importOriginal) => ({
 vi.mock("../src/lib/log", () => ({ log: { warn: vi.fn() } }));
 
 let store: ChannelStore, reader: MessageReader;
-const key = {} as CryptoKey;
+const key = "synthetic reader password";
 const decode = vi.mocked(decrypt);
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 function delayedText() {
@@ -40,12 +41,12 @@ beforeEach(async () => {
 				saved = value;
 			}
 		},
-		Webpack: { getByKeys: () => null }
+		Webpack: { getByKeys: () => null, getStore: profile().getStore }
 	});
 	window.history.replaceState(null, "", "/channels/50/11");
 	store = new ChannelStore();
 	await store.load();
-	store.unlock("11", key);
+	await store.unlock("11", key);
 	reader = new MessageReader(store);
 	decode.mockResolvedValue("readable");
 	reader.start();
@@ -69,7 +70,7 @@ it("M4 clears plaintext, failure indicators and pending work when locking or sto
 	await tick();
 	expect(a.textContent).toBe("visible");
 	expect(b.classList.contains("not-decrypted")).toBe(true);
-	store.forget("11");
+	store.lock("11");
 	reader.refresh();
 	pending.resolve("too late");
 	await tick();
@@ -77,7 +78,7 @@ it("M4 clears plaintext, failure indicators and pending work when locking or sto
 	expect(b.classList.contains("not-decrypted")).toBe(false);
 	expect(c.textContent).toBe(PREFIX + "3");
 	expect(document.querySelector(".decrypted")).toBeNull();
-	store.unlock("11", key);
+	await store.unlock("11");
 	decode.mockRejectedValue(new Error());
 	reader.refresh();
 	await tick();
@@ -150,7 +151,7 @@ it("L1/M4 remembers failures until the ciphertext or key changes", async () => {
 	document.body.append(document.createElement("div"));
 	await tick();
 	expect(decode).toHaveBeenCalledOnce();
-	store.unlock("11", {} as CryptoKey);
+	await store.unlock("11", "another reader password");
 	reader.refresh();
 	await tick();
 	expect(decode).toHaveBeenCalledTimes(2);

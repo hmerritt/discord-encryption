@@ -1,6 +1,6 @@
 {
 	"name": "discord-encryption",
-	"version": "4.0.0",
+	"version": "4.1.0",
 	"type": "module",
 	"description": "An experimental encryption solution for Discord",
 	"engines": {
@@ -19,6 +19,7 @@
 		"@types/html-minifier-terser": "^7.0.2",
 		"@types/node": "^26.6.12",
 		"clean-css": "^5.3.3",
+		"fake-indexeddb": "^6",
 		"html-minifier-terser": "^7.2.0",
 		"jsdom": "^31.3.0",
 		"prettier": "^3.10.3",

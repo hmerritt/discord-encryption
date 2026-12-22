@@ -823,6 +823,7 @@ __metadata:
     "@types/html-minifier-terser": "npm:^7.0.2"
     "@types/node": "npm:^26.6.12"
     clean-css: "npm:^5.3.3"
+    fake-indexeddb: "npm:^6"
     html-minifier-terser: "npm:^7.2.0"
     jsdom: "npm:^31.3.0"
     prettier: "npm:^3.10.3"
@@ -985,6 +986,13 @@ __metadata:
   version: 3.1.3
   resolution: "exponential-backoff@npm:3.1.3"
   checksum: 10/ca25962b4bbab943b7c4ed0b5228e263833a5063c65e1cdeac4be9afad350aae5466e8e619b5051f4f8d37b2144a2d6e8fcc771b6cc82934f7dade2f964f652c
+  languageName: node
+  linkType: hard
+
+"fake-indexeddb@npm:^6":
+  version: 6.2.9
+  resolution: "fake-indexeddb@npm:6.2.9"
+  checksum: 10/bc9d76ef6d7cfdbdf5368b71c6457feed46269741979ef7a55e05b6188af1747f81fd2fb6506bb5662db9c883c546f4f96203a7cabd9f98ac436dda2db2a7b22
   languageName: node
   linkType: hard
 

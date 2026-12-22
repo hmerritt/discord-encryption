@@ -94,7 +94,7 @@ export class SendGuard {
 		original: (...args: any[]) => unknown,
 		index: number | null
 	) {
-		if (!this.active || this.store.status !== "ready" || this.editing())
+		if (!this.active || this.store.sendingPaused || this.editing())
 			return block("Finish checking encryption settings before sending.");
 		// Preserve synchronous host actions and their return values when protection is off.
 		if (!this.store.hasProtectedChats) return original(...args);

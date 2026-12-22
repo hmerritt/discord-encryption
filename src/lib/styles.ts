@@ -33,13 +33,17 @@ export const styles = css`
 	}
 	.encryptionDialog {
 		margin: auto;
-		max-width: min(420px, 85vw);
+		width: min(420px, 85vw);
+		max-height: 85vh;
+		overflow: auto;
 	}
 	.encryptionDialog::backdrop {
 		background: #0009;
 	}
 	.encryptionDialog h2 {
+		margin: 0;
 		font-size: 18px;
+		line-height: 32px;
 		font-weight: 600;
 	}
 	.encryptionDialog p {
@@ -69,7 +73,50 @@ export const styles = css`
 	.encryptionDialog input {
 		width: 100%;
 		box-sizing: border-box;
+		margin-bottom: 8px;
 	}
+	.encryptionDialog input[readonly] {
+		font-family: monospace;
+	}
+	.encryptionDialog .passwordRow {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		margin-top: 8px;
+	}
+	.encryptionDialog .passwordRow input {
+		min-width: 0;
+		margin: 0;
+	}
+	.encryptionDialog .passwordRow:has(button[type="submit"]) {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.encryptionDialog .activeChat .actions {
+		margin-top: 18px;
+		padding-top: 12px;
+		border-top: 1px solid #81848a66;
+		justify-content: space-between;
+	}
+	.encryptionDialog .activeChat .actions button {
+		border: none;
+		padding: 4px 0;
+		font-size: 13px;
+	}
+	.encryptionDialog .lockNow {
+		float: right;
+	}
+	.encryptionDialog .clipboardNote {
+		margin: 6px 0 18px;
+		font-size: 13px;
+		color: var(--text-muted, #b9bbbe);
+	}
+	.encryptionDialog button:hover:not(:disabled) {
+		text-decoration: underline;
+	}
+	.encryptionDialog button.danger {
+		background: #a32937;
+		color: white;
+	}
+	.encryptionDialog button.primary,
 	.encryptionDialog button[type="submit"] {
 		background: #4752c4;
 		color: #fff;

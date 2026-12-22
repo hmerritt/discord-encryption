@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { expect, it, vi } from "vitest";
 
 import { FILENAME, VERSION } from "../src/config";
+import { profile } from "./profile";
 
 it("loads the shipped CommonJS plugin, guards a real text round trip and restores it on shutdown", async () => {
 	const source = readFileSync(FILENAME, "utf8");
@@ -29,6 +29,7 @@ it("loads the shipped CommonJS plugin, guards a real text round trip and restore
 			unpatchAll: remove
 		},
 		Webpack: {
+			getStore: profile().getStore,
 			getByKeys: (name: string) =>
 				name === "sendMessage" ? { sendMessage: vi.fn() } : null
 		}
@@ -36,7 +37,6 @@ it("loads the shipped CommonJS plugin, guards a real text round trip and restore
 	document.body.innerHTML =
 		'<main><form><div class="attachWrapper_a"></div></form></main>';
 	window.history.replaceState(null, "", "/channels/123/456");
-	vi.stubGlobal("crypto", webcrypto);
 	let plugin;
 	try {
 		runInNewContext(source, {
@@ -83,6 +83,23 @@ it("loads the shipped CommonJS plugin, guards a real text round trip and restore
 		expect(msg.textContent).toBe(outgoing.content);
 		expect(button.isConnected).toBe(false);
 		expect(saved).not.toContain("passphrase");
+		await plugin.start();
+		const restored = document.querySelector<HTMLButtonElement>(".encryptionButton")!;
+		expect(restored.dataset.state).toBe("on");
+		await vi.waitFor(() => expect(msg.textContent).toBe(draft.content), {
+			timeout: 5000
+		});
+		restored.click();
+		Array.from(document.querySelectorAll<HTMLButtonElement>("dialog button"))
+			.find((el) => el.textContent === "Lock now")!
+			.click();
+		expect(msg.textContent).toBe(outgoing.content);
+		plugin.stop();
+		await plugin.start();
+		expect(
+			document.querySelector<HTMLElement>(".encryptionButton")!.dataset.state
+		).toBe("locked");
+		await expect(send(null, ["456", draft], vi.fn())).rejects.toThrow();
 	} finally {
 		plugin?.stop();
 		vi.unstubAllGlobals();

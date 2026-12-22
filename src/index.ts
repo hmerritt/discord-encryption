@@ -1,7 +1,7 @@
 import { LockControls } from "./lib/components/encryptionButton";
 import { PassphraseDialog } from "./lib/components/encryptionInput";
 import { UpdatePanel } from "./lib/components/updatePanel";
-import { getChannelId, notify } from "./lib/helpers";
+import { getAccountId, getChannelId, notify } from "./lib/helpers";
 import { MessageReader } from "./lib/messageReader";
 import { SendGuard } from "./lib/sending";
 import { styles } from "./lib/styles";
@@ -22,6 +22,16 @@ class Session {
 	private style = document.createElement("style");
 	private stopped = false;
 	private selection?: { removeChangeListener(listener: () => void): void };
+	private users?: { removeChangeListener(listener: () => void): void };
+	private onAccount = () => {
+		if (this.stopped || this.store.account === getAccountId()) return;
+		this.prompt.close();
+		this.guard.invalidate();
+		const pending = this.store.load();
+		this.reader.refresh();
+		this.controls.refresh();
+		void pending.then(() => this.changed());
+	};
 	private onSelection = () => {
 		if (this.controls.channel !== getChannelId()) this.switch();
 	};
@@ -29,6 +39,14 @@ class Session {
 
 	async start() {
 		this.guard.install();
+		const users = BdApi.Webpack.getStore?.("UserStore");
+		if (
+			typeof users?.addChangeListener === "function" &&
+			typeof users?.removeChangeListener === "function"
+		) {
+			users.addChangeListener(this.onAccount);
+			this.users = users;
+		}
 		const selection = BdApi.Webpack.getStore?.("SelectedChannelStore");
 		if (
 			typeof selection?.addChangeListener === "function" &&
@@ -53,6 +71,10 @@ class Session {
 		this.controls.refresh();
 		if (this.store.status !== "ready") {
 			notify("Sending paused. Use the encryption lock to review settings.");
+		} else if (this.store.vaultError) {
+			notify(
+				"Saved passwords unavailable. Protected chats are locked. Use the lock to retry."
+			);
 		} else if (!this.checkedUpdates) {
 			this.checkedUpdates = true;
 			void this.updates.check(this.store, () => this.changed());
@@ -61,6 +83,7 @@ class Session {
 
 	switch() {
 		if (this.stopped) return;
+		if (this.store.account !== getAccountId()) return this.onAccount();
 		this.prompt.close();
 		this.guard.invalidate();
 		this.controls.refresh();
@@ -76,6 +99,7 @@ class Session {
 		this.style.remove();
 		this.guard.stop();
 		this.selection?.removeChangeListener(this.onSelection);
+		this.users?.removeChangeListener(this.onAccount);
 	}
 }
 
