@@ -5,7 +5,7 @@ export function wipe(dialog: HTMLDialogElement) {
 }
 
 // A page owns its fields and callbacks. Replacing it invalidates async results
-// from the previous page, including a pending reveal or clipboard request.
+// from the previous page, including a pending reveal.
 export function passwordForm(
 	dialog: HTMLDialogElement,
 	isCurrent: () => boolean,

@@ -3,6 +3,7 @@ import { webcrypto } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
+	MIN_PASSPHRASE,
 	PREFIX,
 	decrypt,
 	encodedLength,
@@ -20,7 +21,7 @@ afterEach(() => {
 
 it("H3 rejects blank and short secrets and uses non-exportable keys", async () => {
 	await expect(importPassphrase(" ".repeat(16))).rejects.toThrow();
-	await expect(importPassphrase("short")).rejects.toThrow();
+	await expect(importPassphrase("x".repeat(MIN_PASSPHRASE - 1))).rejects.toThrow();
 	const key = await importPassphrase("synthetic test key");
 	expect(key.extractable).toBe(false);
 	expect(key.usages).toEqual(["deriveKey"]);

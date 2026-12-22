@@ -2,7 +2,13 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import Encryption from "../src";
-import { PREFIX, decrypt, importPassphrase, maxBytes } from "../src/lib/crypto";
+import {
+	MIN_PASSPHRASE,
+	PREFIX,
+	decrypt,
+	importPassphrase,
+	maxBytes
+} from "../src/lib/crypto";
 import { Vault } from "../src/state/vault";
 import { profile } from "./profile";
 
@@ -44,8 +50,11 @@ const control = (label: string) =>
 		document.querySelectorAll<HTMLButtonElement>(".encryptionDialog button")
 	).find((el) => (el.getAttribute("aria-label") ?? el.textContent) === label)!;
 const settings = () => {
-	const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
-	lock().dispatchEvent(event);
+	const target = lock().querySelector("svg")!;
+	const options = { bubbles: true, cancelable: true, button: 2 };
+	target.dispatchEvent(new MouseEvent("pointerdown", options));
+	const event = new MouseEvent("contextmenu", options);
+	target.dispatchEvent(event);
 	expect(event.defaultPrevented).toBe(true);
 };
 const more = () => {
@@ -155,8 +164,10 @@ it("H3/M1/M2 keeps edits private and requires explicit confirmation, including p
 	lock().click();
 	expect(lock().dataset.state).toBe("off");
 	await expect(send("private")).rejects.toThrow();
-	fill("abc");
+	fill("x".repeat(MIN_PASSPHRASE - 1));
 	expect(control("Unlock").disabled).toBe(true);
+	fill("x".repeat(MIN_PASSPHRASE));
+	expect(control("Unlock").disabled).toBe(false);
 	fill(secret);
 	expect(control("Unlock").disabled).toBe(false);
 	expect(saved).toBeUndefined();
@@ -170,8 +181,8 @@ it("H3/M1/M2 keeps edits private and requires explicit confirmation, including p
 		accounts: { "101": { protectedChannels: ["11"], manualLocks: [] } },
 		ignoredRelease: null
 	});
-	more();
-	control("Change passphrase").click();
+	settings();
+	control("Edit password").click();
 	fill("a replacement secret");
 	escape();
 	const [, payload] = await send("private");
@@ -416,9 +427,7 @@ async function setMaster() {
 	await closed();
 }
 
-it("reveals and copies only on request, clears revealed text and preserves manual locks across restart", async () => {
-	const writeText = vi.fn().mockResolvedValue(undefined);
-	vi.stubGlobal("navigator", { clipboard: { writeText } });
+it("clears revealed text when editing and saves the new passphrase only on submit", async () => {
 	await plugin.start();
 	await unlock();
 	settings();
@@ -426,25 +435,40 @@ it("reveals and copies only on request, clears revealed text and preserves manua
 		'[aria-label="Saved password"]'
 	)!;
 	expect(shown.value).toBe("");
-	expect(writeText).not.toHaveBeenCalled();
 	control("Reveal").click();
 	await vi.waitFor(() => expect(shown.value).toBe(secret));
 	control("Hide").click();
 	expect(shown.value).toBe("");
-	control("Copy password").click();
-	await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(secret));
-	expect(shown.value).toBe("");
 	control("Reveal").click();
 	await vi.waitFor(() => expect(shown.value).toBe(secret));
-	control("More").click();
-	control("Lock now").click();
+	control("Edit password").click();
 	expect(shown.value).toBe("");
+	expect(document.activeElement).toBe(input());
+	expect(input().value).toBe("");
+	expect(control("Change passphrase").disabled).toBe(true);
+	const replacement = "a replacement passphrase";
+	fill(replacement);
+	control("Change passphrase").click();
+	await closed();
+	await restart();
+	const [, message] = await send("new password");
+	expect(
+		await decrypt(message.content, await importPassphrase(replacement), "11")
+	).toBe("new password");
+});
+
+it("honours existing manual locks until the user unlocks the chat", async () => {
+	await plugin.start();
+	await unlock();
+	const previous = JSON.parse(saved as string);
+	previous.accounts["101"].manualLocks = ["11"];
+	saved = JSON.stringify(previous);
 	await restart();
 	expect(lock().dataset.state).toBe("locked");
 	await expect(send("locked")).rejects.toThrow();
-	lock().dispatchEvent(new MouseEvent("contextmenu", { cancelable: true }));
+	settings();
 	expect(control("Reveal")).toBeUndefined();
-	expect(control("Copy password")).toBeUndefined();
+	expect(control("Edit password")).toBeUndefined();
 	escape();
 	lock().click();
 	expect(document.querySelector("dialog")).toBeNull();
@@ -503,7 +527,7 @@ it("anchors just the password row to the lock and dismisses without exposing a s
 		Array.from(panel.querySelectorAll("button"), (el) =>
 			el.getAttribute("aria-label")
 		)
-	).toEqual(["Reveal", "Copy password", "More"]);
+	).toEqual(["Reveal", "Edit password", "More"]);
 	const field = panel.querySelector("input")!;
 	control("Reveal").click();
 	await vi.waitFor(() => expect(field.value).toBe(secret));
@@ -520,6 +544,30 @@ it("anchors just the password row to the lock and dismisses without exposing a s
 	escape();
 	expect(document.activeElement).toBe(button);
 	expect(document.querySelector("dialog")).toBeNull();
+});
+
+it("toggles settings on repeated right-clicks without changing protection", async () => {
+	await plugin.start();
+	lock().click();
+	fill(secret);
+	const draft = input();
+	settings();
+	expect(draft.value).toBe("");
+	expect(document.querySelector("dialog")).toBeNull();
+	expect(lock().getAttribute("aria-expanded")).toBe("false");
+	expect(lock().dataset.state).toBe("off");
+	await unlock();
+	more();
+	expect(control("Lock now")).toBeUndefined();
+	expect(control("Change passphrase")).toBeUndefined();
+	settings();
+	expect(document.querySelector("dialog")).toBeNull();
+	expect(lock().dataset.state).toBe("on");
+	settings();
+	expect(control("Edit password")).toBeDefined();
+	lock().click();
+	expect(document.querySelector("dialog")).toBeNull();
+	expect(lock().dataset.state).toBe("off");
 });
 
 it("blocks immediate sends, uploads and duplicate clicks during a silent toggle", async () => {
@@ -704,7 +752,7 @@ it("wrong passwords and cancelled resets never delete saved data, confirmed rese
 	await setMaster();
 	await restart();
 	lock().click();
-	expect(control("Copy password")).toBeUndefined();
+	expect(control("Edit password")).toBeUndefined();
 	fill("another synthetic password");
 	control("Unlock vault").click();
 	await vi.waitFor(() => expect(alertText()).toMatch(/Could not unlock/), {
@@ -783,8 +831,8 @@ it("leaves protected chats locked on failed saves and restores the last successf
 	await unlock();
 	const database = window.indexedDB;
 	vi.stubGlobal("indexedDB", undefined);
-	more();
-	control("Change passphrase").click();
+	settings();
+	control("Edit password").click();
 	fill("a new synthetic password");
 	control("Change passphrase").click();
 	await vi.waitFor(() => expect(control("Retry")).toBeDefined());
@@ -834,31 +882,12 @@ it("persists protection before a failed first vault write, including on the next
 	expect(original).not.toHaveBeenCalled();
 });
 
-it("reports a clipboard denial without exposing the saved password and discards pending copies after navigation", async () => {
-	const writeText = vi.fn().mockRejectedValue(new Error("Denied"));
-	vi.stubGlobal("navigator", { clipboard: { writeText } });
+it("invalidates in-flight protected sends when disabling protection or resetting the vault", async () => {
 	await plugin.start();
 	await unlock();
-	settings();
-	control("Copy password").click();
-	await vi.waitFor(() => expect(alertText()).toContain("Clipboard unavailable"));
-	expect(document.querySelector("dialog")!.textContent).not.toContain(secret);
-	expect(
-		document.querySelector<HTMLInputElement>('[aria-label="Saved password"]')!.value
-	).toBe("");
-	control("Copy password").click();
-	move("22");
-	await new Promise((resolve) => setTimeout(resolve, 10));
-	expect(writeText).toHaveBeenCalledOnce();
-});
-
-it("invalidates in-flight protected sends when locking or resetting the vault", async () => {
-	await plugin.start();
-	await unlock();
-	const beforeLock = expect(send("before lock")).rejects.toThrow();
-	more();
-	control("Lock now").click();
-	await beforeLock;
+	const beforeDisable = expect(send("before disable")).rejects.toThrow();
+	lock().click();
+	await beforeDisable;
 	lock().click();
 	await enabled();
 	const beforeReset = expect(send("before reset")).rejects.toThrow();

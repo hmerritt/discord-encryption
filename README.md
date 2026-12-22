@@ -18,7 +18,7 @@ Version 4 asks before replacing the old settings. **Remove passwords and upgrade
 
 1. Install BetterDiscord. Copy the version 4.1 `encryption.plugin.js` into the BetterDiscord plugins folder and enable **Encryption**. Check the version in the header if using a [release download](https://github.com/hmerritt/discord-encryption/releases/latest).
 2. Agree on a strong, unique passphrase with your chat partners over a separate trusted channel. Each person needs to keep their own copy.
-3. Click the lock beside the message composer. For a new chat, enter a passphrase of at least 12 characters and press **Enter** or click the arrow. This enables protection and saves the password in the local vault.
+3. Click the lock beside the message composer. For a new chat, enter the agreed passphrase and press **Enter** or click the arrow. This enables protection and saves the password in the local vault.
 4. Check the lock before sending a test message with no sensitive content. Ask the recipient to confirm that they can read it.
 
 | Lock icon | What happens when you click |
@@ -28,7 +28,7 @@ Version 4 asks before replacing the old settings. **Remove passwords and upgrade
 | **Amber · Locked** | Unlock this chat and keep protection on. Enter the master password or chat passphrase only if prompted. Sending stays blocked until the chat unlocks. |
 | **Amber · Sending paused** | Check the selected chat or open the lock for recovery options if the plugin cannot confirm the destination or settings. |
 
-**Right-click the lock** to open settings without toggling protection. With keyboard focus on the lock, use **Shift+F10**. In an unlocked chat the eye reveals or hides the saved password, the copy icon copies it, and **⋯** opens **Lock now**, **Change passphrase**, **Vault settings**, and **Forget password**. Click outside or press **Escape** to dismiss without saving a draft.
+**Right-click the lock** to open or close settings without changing protection. With keyboard focus on the lock, use **Shift+F10**. In an unlocked chat, the eye reveals or hides the saved password, the pencil opens a blank field for a new passphrase, and **⋯** opens **Vault settings** and **Forget password**. Press **Enter** or click the arrow to save a new passphrase. Right-click the lock again, click outside or press **Escape** to discard a draft.
 
 Only supported text sends and edits are encrypted. Hover over the lock for its current state and limitations. Green received text was successfully decrypted. Red means the plugin could not read the message.
 
@@ -38,10 +38,8 @@ Stopping the plugin hides decrypted text and removes all hooks. **Discord can se
 
 The plugin saves one confirmed password per Discord account and chat in the local Discord profile. Keep a separate copy of passwords you need for old messages. Changing a passphrase replaces the saved copy. It does not change existing messages or check that other people entered the same password.
 
-- **Automatic unlock** is the default for a trusted personal device. Protected chats reopen after a restart unless you locked them manually.
-- **Vault settings → Set master password** requires a separate password of at least 12 characters once per session. Selecting **Unlock vault** opens all eligible chats for the current account. To return to automatic unlock, select **Use automatic unlock** and confirm the current master password.
-- **Lock now** hides decrypted messages and blocks sending, revealing and copying until you explicitly unlock the chat, even after restarting Discord. In automatic mode anyone using your open Discord profile can click the amber lock to unlock the chat.
-- **Reveal** and **Copy password** work in an unlocked chat. **Hide** clears the displayed password. [Clipboard history](https://support.microsoft.com/en-us/windows/apps/using-the-clipboard) can retain copied passwords after the chat locks.
+- **Automatic unlock** is the default for a trusted personal device. Protected chats with saved passwords reopen after a restart. Chats locked manually in earlier versions or during recovery stay locked until you click the amber lock to unlock them.
+- **Vault settings → Set master password** requires a separate password once per session. Selecting **Unlock vault** opens all eligible chats for the current account. To return to automatic unlock, select **Use automatic unlock** and confirm the current master password.
 - **Forget password** asks before deleting the current chat password. Protection stays as set. Protected chats block sending until you enter a passphrase again.
 
 ### Recovery
@@ -87,4 +85,4 @@ Commit `encryption.plugin.js` with the source changes. CI rebuilds the plugin an
 
 Before publishing, verify the supported Discord client with synthetic messages on a test profile. Check DMs, guild channels, threads, message links, edits, switching chats while sending, uploads, delayed history, and stopping and restarting the plugin. Confirm that blocked drafts stay editable in the host and that the release artifact matches the tested build.
 
-For the vault, save passwords in two test chats and manually lock one. Fully quit and restart Discord in each mode. Confirm the other chat opens automatically or after entering the master password, the manual lock persists, and the original text decrypts. Check reveal, copy, disabling and re-enabling protection, changing accounts and a cancelled reset. Use a disposable profile for the confirmed reset check.
+For the vault, save passwords in two test chats and turn protection off in one. Fully quit and restart Discord in each mode. Confirm the other chat opens automatically or after entering the master password, the disabled chat stays off, and the original text decrypts when you re-enable protection. Check reveal, editing a password, dismissing a draft with a second right-click, changing accounts and a cancelled reset. Use a disposable profile for the confirmed reset check.

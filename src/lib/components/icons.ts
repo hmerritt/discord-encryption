@@ -13,12 +13,8 @@ export const hide = html`<svg viewBox="0 0 24 24" aria-hidden="true">
 	<path d="M2 12Q12 -4 22 12Q12 28 2 12ZM3 3L21 21" />
 	<circle cx="12" cy="12" r="3.5" />
 </svg>`;
-export const copy = html`<svg viewBox="0 0 24 24" aria-hidden="true">
-	<rect x="8" y="8" width="12" height="13" rx="2" />
-	<path d="M15 5V4Q15 3 14 3H5Q3 3 3 5V14Q3 16 5 16" />
-</svg>`;
-export const check = html`<svg viewBox="0 0 24 24" aria-hidden="true">
-	<path d="M4 12L9 17L20 6" />
+export const edit = html`<svg viewBox="0 0 24 24" aria-hidden="true">
+	<path d="M3 21L4 16L16.5 3.5A2.83 2.83 0 0 1 20.5 7.5L8 20ZM14 6L18 10" />
 </svg>`;
 export const more = html`<svg viewBox="0 0 24 24" aria-hidden="true">
 	<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4" />

@@ -97,12 +97,20 @@ it("loads the shipped CommonJS plugin, guards a real text round trip and restore
 		await vi.waitFor(() => expect(restored.dataset.state).toBe("on"));
 		expect(document.querySelector("dialog")).toBeNull();
 		restored.dispatchEvent(new MouseEvent("contextmenu", { cancelable: true }));
+		expect(
+			document.querySelector('dialog [aria-label="Edit password"]')
+		).not.toBeNull();
+		restored.dispatchEvent(new MouseEvent("contextmenu", { cancelable: true }));
+		expect(document.querySelector("dialog")).toBeNull();
+		restored.dispatchEvent(new MouseEvent("contextmenu", { cancelable: true }));
 		document
 			.querySelector<HTMLButtonElement>('dialog button[aria-label="More"]')!
 			.click();
-		Array.from(document.querySelectorAll<HTMLButtonElement>("dialog button"))
-			.find((el) => el.textContent === "Lock now")!
-			.click();
+		for (const label of ["Forget password", "Delete chat password"])
+			Array.from(document.querySelectorAll<HTMLButtonElement>("dialog button"))
+				.find((el) => el.textContent === label)!
+				.click();
+		await vi.waitFor(() => expect(restored.dataset.state).toBe("locked"));
 		expect(msg.textContent).toBe(outgoing.content);
 		plugin.stop();
 		await plugin.start();

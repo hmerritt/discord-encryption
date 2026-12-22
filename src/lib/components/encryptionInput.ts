@@ -1,7 +1,7 @@
 import { ChannelStore } from "../../state/store";
 import { MIN_PASSPHRASE } from "../crypto";
 import { channelFor, focusComposer, getAccountId, getChannelId } from "../helpers";
-import { arrow, check, copy, eye, hide, icon, more } from "./icons";
+import { arrow, edit, eye, hide, icon, more } from "./icons";
 import { lockPopover } from "./lockPopover";
 import { type PasswordForm, passwordForm, wipe } from "./passwordForm";
 
@@ -44,6 +44,11 @@ export class PassphraseDialog {
 	}
 
 	show(id: string, owner: HTMLButtonElement, intent: Intent = "settings") {
+		if (intent === "settings" && this.owner === owner) {
+			this.close(true);
+			owner.focus({ preventScroll: true });
+			return;
+		}
 		const store = this.store;
 		if (this.open || store.status === "loading") return;
 		this.close();
@@ -167,13 +172,7 @@ export class PassphraseDialog {
 			}
 			if (page === "more") {
 				ui.form.className = "menu";
-				if (store.key(id)) {
-					button("Lock now", () => {
-						store.lock(id);
-						finish();
-					});
-					button("Change passphrase", () => render("change"));
-				} else if (store.protected(id)) {
+				if (!store.key(id) && store.protected(id)) {
 					button("Turn protection off", () => {
 						store.disable(id);
 						finish();
@@ -281,7 +280,7 @@ export class PassphraseDialog {
 				this.entry(ui, input, confirm, render);
 				return;
 			}
-			if (store.key(id)) this.savedPassword(ui, id);
+			if (store.key(id)) this.savedPassword(ui, id, () => render("change"));
 			else {
 				const protectedChat = store.protected(id);
 				const failure =
@@ -326,7 +325,7 @@ export class PassphraseDialog {
 		this.more(ui, render);
 	}
 
-	private savedPassword(ui: PasswordForm, id: string) {
+	private savedPassword(ui: PasswordForm, id: string, change: () => void) {
 		const { button, run, field, current, controls } = ui;
 		ui.form.className = "compact saved";
 		const revealed = field("Saved password");
@@ -353,25 +352,6 @@ export class PassphraseDialog {
 		});
 		icon(reveal, "Reveal", eye);
 		controls.append(revealed);
-		const clipboard = button("Copy password", () =>
-			run(
-				async () => {
-					const value = await this.store.password(id);
-					if (current()) await window.navigator.clipboard.writeText(value);
-				},
-				"Clipboard unavailable. Reveal the password to copy it manually.",
-				() => {
-					icon(clipboard, "Copied", check);
-					window.setTimeout(() => {
-						if (current()) resetCopy();
-					}, 1400);
-				}
-			)
-		);
-		const resetCopy = () => {
-			icon(clipboard, "Copy password", copy);
-			clipboard.title = "Copy password · Clipboard history may retain a copy.";
-		};
-		resetCopy();
+		icon(button("Edit password", change), "Edit password", edit);
 	}
 }

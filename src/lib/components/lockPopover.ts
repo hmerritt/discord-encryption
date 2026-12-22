@@ -22,7 +22,10 @@ export function lockPopover(
 			Math.max(0, (flip ? window.innerHeight - below : above) - edge) + "px";
 	};
 	const outside = (event: Event) => {
-		if (!event.composedPath().includes(dialog)) dismiss(false);
+		const path = event.composedPath();
+		// Wait for click or contextmenu on the lock so a right-click can close it.
+		if (event.type === "pointerdown" && path.includes(owner)) return;
+		if (!path.includes(dialog)) dismiss(false);
 	};
 	const escape = (event: KeyboardEvent) => {
 		if (event.key !== "Escape") return;
